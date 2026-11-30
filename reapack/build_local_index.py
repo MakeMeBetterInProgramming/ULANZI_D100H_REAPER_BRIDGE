@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
 # Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml (file:/// URIs)
-# Version:   1.0.3
-# Stand:     2026-11-28 13:49:03
+# Version:   1.0.4
+# Stand:     2026-11-28 15:43:33
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -36,8 +36,8 @@ def parse_reapack_header(file_path: str) -> dict:
     metadata = {
         "description": "",
         "author": "Frank Kuempel (FK)",
-        "version": "1.0.3",
-        "changelog": "v1.0.3: Bereinigung der .ReaperOSC Pattern-Typen (strikt r/ fuer Zoom/Scroll, Track Selected, Action Wildcards)",
+        "version": "1.0.4",
+        "changelog": "v1.0.4: Fix ImGui_SliderDouble fuer moderne ReaImGui-Versionen & Bereinigung von @provides zur Vermeidung von Scripts/Scripts Verschachtelung",
         "about": "",
         "provides": []
     }
@@ -118,7 +118,7 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
                 # Main Lua Skript Source (Absolute file:/// URI für libcurl)
                 main_src = ET.SubElement(ver_elem, "source")
                 main_src.set("main", "main")
-                main_src.set("file", f"Scripts/{file_name}")
+                main_src.set("file", file_name)
                 main_src.text = Path(full_path).resolve().as_uri()
 
                 # Zusätzliche Dateien (z.B. OSC-Patterndatei)

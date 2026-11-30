@@ -1,15 +1,15 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.0.3
--- Stand:     2026-11-28 13:49:03
+-- Version:   1.0.4
+-- Stand:     2026-11-28 15:43:33
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
 -- @author Frank Kuempel (FK)
--- @version 1.0.3
--- @changelog v1.0.3: Bereinigung der .ReaperOSC Pattern-Typen (strikt r/ fuer Zoom/Scroll, Track Selected, Action Wildcards)
+-- @version 1.0.4
+-- @changelog v1.0.4: Fix ImGui_SliderDouble fuer moderne ReaImGui-Versionen & Bereinigung von @provides zur Vermeidung von Scripts/Scripts Verschachtelung
 -- @about
 --   # Ulanzi D100H OSC Manager
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
@@ -24,7 +24,7 @@
 --   - Synchronisation mit der Python HID-zu-OSC Bridge (`config.json`)
 --   - Vordefinierte Presets für Transport, Navigation, Mixing und Audio-Editing
 -- @provides
---   [main] Scripts/FK_UlanziD100H_OSC_Manager.lua
+--   [main] .
 --   [data] OSC/UlanziD100H.ReaperOSC
 
 -- ------------------------------------------------------------------------------
@@ -449,7 +449,7 @@ local function install_osc_pattern_file()
   local content = [[# ==============================================================================
 # Dateipfad: OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.0.3
+# Version:   1.0.4
 # Generiert: ]] .. os.date("%Y-%m-%d %H:%M:%S") .. [[
 # ==============================================================================
 
@@ -816,9 +816,10 @@ local function loop()
         reaper.ImGui_Spacing(ctx)
         reaper.ImGui_TextColored(ctx, 0xFFAA00FF, "Drehregler-Beschleunigungskurve:")
         local acc = state.config.acceleration
-        local f_chg, f_val = reaper.ImGui_SliderFloat(ctx, "Fast Multiplier", acc.fast_multiplier or 5.0, 1.0, 10.0, "%.1fx")
+        local SliderDouble = reaper.ImGui_SliderDouble or reaper.ImGui_SliderFloat
+        local f_chg, f_val = SliderDouble(ctx, "Fast Multiplier", acc.fast_multiplier or 5.0, 1.0, 10.0, "%.1fx")
         if f_chg then acc.fast_multiplier = f_val end
-        local m_chg, m_val = reaper.ImGui_SliderFloat(ctx, "Medium Multiplier", acc.medium_multiplier or 2.5, 1.0, 5.0, "%.1fx")
+        local m_chg, m_val = SliderDouble(ctx, "Medium Multiplier", acc.medium_multiplier or 2.5, 1.0, 5.0, "%.1fx")
         if m_chg then acc.medium_multiplier = m_val end
 
         reaper.ImGui_Spacing(ctx)
