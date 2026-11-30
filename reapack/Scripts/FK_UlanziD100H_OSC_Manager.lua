@@ -2,6 +2,7 @@
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
 -- Version:   1.0.0
+-- Stand:     2026-11-28 13:05:28
 -- Autor:     Florian Kümmerle (FK)
 -- Lizenz:    MIT
 -- ==============================================================================

@@ -3,6 +3,7 @@
 :: Dateipfad: bridge/start_bridge_windows.bat
 :: Zweck:     Interaktiver Starter für Ulanzi D100H OSC Bridge unter Windows
 :: Version:   1.0.0
+:: Stand:     2026-11-28 13:05:28
 :: ==============================================================================
 title Ulanzi D100H OSC Bridge
 cd /d "%~dp0"

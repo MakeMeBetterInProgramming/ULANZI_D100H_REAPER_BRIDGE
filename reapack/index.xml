@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ==============================================================================
      Dateipfad: reapack/index.xml
-     Zweck:     ReaPack Repository Index für Ulanzi D100H OSC Bridge
-     Version:   1.0.0
-     Autor:     Florian Kümmerle (FK)
+     Zweck:     Lokaler ReaPack Offline-Repository-Index (100% Dateisystem)
+     Generiert: 2026-11-28 13:08:34
      ============================================================================== -->
-<index version="1" name="Ulanzi D100H OSC Bridge" commit="1.0.0">
+<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128120834">
   <category name="Scripts">
     <reapack name="FK_UlanziD100H_OSC_Manager.lua" type="script" desc="Ulanzi D100H OSC Manager">
       <metadata>
-        <description><![CDATA[Interaktives ReaImGui-Konfigurationsfenster und OSC-Patterngenerator für den Ulanzi D100H Controller in REAPER DAW.]]></description>
+        <description>Ulanzi D100H OSC Manager</description>
       </metadata>
-      <version name="1.0.0" author="Florian Kümmerle (FK)" time="2026-11-28T12:00:00Z">
-        <changelog><![CDATA[Initial release: ReaImGui GUI Dashboard, OSC Pattern Generator für UlanziD100H.ReaperOSC, Ulanzi Studio Hotkey-Export (Ctrl+Alt+Shift+F13 bis F24) und Python Bridge Synchronisation.]]></changelog>
+      <version name="1.0.0" author="Florian Kümmerle (FK)" time="2026-11-28T12:08:34Z">
+        <changelog>Initial release: GUI configuration, OSC generator, Ulanzi Studio export</changelog>
         <source main="main" file="Scripts/FK_UlanziD100H_OSC_Manager.lua">Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
         <source file="OSC/UlanziD100H.ReaperOSC" type="data">OSC/UlanziD100H.ReaperOSC</source>
       </version>

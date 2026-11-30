@@ -1,6 +1,15 @@
+# ==============================================================================
+# Dateipfad: tests/verify_project.py
+# Zweck:     Projektweite Verifikationssuite für XML, JSON, Python & Lua
+# Version:   1.0.0
+# Stand:     2026-11-28 13:05:28
+# Autor:     Florian Kümmerle (FK)
+# Lizenz:    MIT
+# ==============================================================================
 import xml.etree.ElementTree as ET
 import json
 import py_compile
+import subprocess
 import sys
 import os
 
@@ -25,6 +34,10 @@ for xml_file in ["index.xml", "reapack/index.xml"]:
                 for ver in versions:
                     sources = list(ver.findall("source"))
                     print(f"        -> Version {ver.attrib.get('name')}: {len(sources)} Source-Dateien")
+                    for src in sources:
+                        # Verify that no remote github URL exists
+                        assert "github" not in src.text.lower(), f"Remote URL in {src.text} gefunden!"
+                        print(f"           - Source ({src.attrib.get('file')}): {src.text}")
     except Exception as e:
         print(f"[FEHLER] {xml_file}: {e}")
         sys.exit(1)
@@ -39,14 +52,12 @@ for json_file in ["bridge/config.json"]:
         print(f"  -> Netzwerk: Host {data['network']['reaper_ip']}, Port {data['network']['reaper_port']}")
         print(f"  -> Schwellenwerte: Fast <={data['acceleration']['fast_threshold_ms']}ms, Med <={data['acceleration']['medium_threshold_ms']}ms")
         print(f"  -> Mappings vorhanden: {len(mappings)} Eingänge konfiguriert")
-        for k, v in mappings.items():
-            print(f"     - {k}: Hotkey {v.get('hotkey')}, Typ: {v.get('type')}, OSC: {v.get('osc_address') or v.get('reaper_action_slow')}")
     except Exception as e:
         print(f"[FEHLER] {json_file}: {e}")
         sys.exit(1)
 
 print("\n=== 3. PYTHON-KOMPILIERUNG & SYNTAX ===")
-for py_file in ["bridge/bridge.py"]:
+for py_file in ["bridge/bridge.py", "reapack/build_local_index.py"]:
     try:
         py_compile.compile(py_file, doraise=True)
         print(f"[OK] {py_file}: Python-Syntax fehlerfrei kompiliert.")
@@ -54,21 +65,17 @@ for py_file in ["bridge/bridge.py"]:
         print(f"[FEHLER] {py_file}: {e}")
         sys.exit(1)
 
-print("\n=== 4. LUA-STRUKTUR & SYNTAX-CHECK ===")
+print("\n=== 4. LUA-STRUKTUR & REAPACK-HEADER ===")
 lua_file = "reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua"
 try:
     with open(lua_file, "r", encoding="utf-8") as f:
         lua_code = f.read()
     
-    # Check ReaPack Headers
     headers = ["@description", "@author", "@version", "@changelog", "@provides", "@about"]
     for h in headers:
-        if h in lua_code:
-            print(f"[OK] ReaPack Header '{h}' gefunden.")
-        else:
-            print(f"[WARNUNG] ReaPack Header '{h}' fehlt!")
+        assert h in lua_code, f"Header {h} fehlt!"
+        print(f"[OK] ReaPack Header '{h}' gefunden.")
 
-    # Check parenthesis and brace balance
     open_parens = lua_code.count("(")
     close_parens = lua_code.count(")")
     open_braces = lua_code.count("{")
@@ -77,7 +84,6 @@ try:
     assert open_parens == close_parens, "Unbalancierte runde Klammern!"
     assert open_braces == close_braces, "Unbalancierte geschweifte Klammern!"
     
-    # Check string literals
     print(f"[OK] {lua_file} Struktur- und Metadaten-Check bestanden ({len(lua_code.splitlines())} Zeilen).")
 except Exception as e:
     print(f"[FEHLER] {lua_file}: {e}")
@@ -93,10 +99,14 @@ try:
         stripped = line.strip()
         if stripped and not stripped.startswith("#"):
             active_tokens.append(stripped.split()[0])
-    print(f"[OK] {osc_file}: {len(lines)} Zeilen, {len(active_tokens)} aktive Pattern-Tokens gefunden:")
-    print(f"  -> Tokens: {', '.join(sorted(set(active_tokens)))}")
+    print(f"[OK] {osc_file}: {len(lines)} Zeilen, {len(active_tokens)} aktive Pattern-Tokens gefunden.")
 except Exception as e:
     print(f"[FEHLER] {osc_file}: {e}")
     sys.exit(1)
+
+print("\n=== 6. PRÜFUNG: KEIN GITHUB-SETUP VORHANDEN ===")
+assert not os.path.exists(".github"), "Ordner .github existiert noch!"
+assert not os.path.exists(".reapack-index.conf"), ".reapack-index.conf existiert noch!"
+print("[OK] Kein .github/ Ordner oder Remote-Konfigurationsdatei vorhanden (100% lokales Setup).")
 
 print("\n>>> ALLE TESTS ERFOLGREICH BESTANDEN! <<<")
