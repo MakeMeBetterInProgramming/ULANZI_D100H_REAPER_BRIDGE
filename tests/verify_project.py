@@ -35,7 +35,8 @@ for xml_file in ["index.xml", "reapack/index.xml"]:
                     sources = list(ver.findall("source"))
                     print(f"        -> Version {ver.attrib.get('name')}: {len(sources)} Source-Dateien")
                     for src in sources:
-                        # Verify that no remote github URL exists
+                        # Verify that source is a valid absolute file:/// URI
+                        assert src.text.startswith("file:///"), f"Source URL {src.text} ist keine gültige file:/// URI!"
                         assert "github" not in src.text.lower(), f"Remote URL in {src.text} gefunden!"
                         print(f"           - Source ({src.attrib.get('file')}): {src.text}")
     except Exception as e:

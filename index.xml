@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ==============================================================================
      Dateipfad: reapack/index.xml
-     Zweck:     Lokaler ReaPack Offline-Repository-Index (100% Dateisystem)
-     Generiert: 2026-11-28 13:08:34
+     Zweck:     Lokaler ReaPack Offline-Repository-Index mit file:/// URIs
+     Generiert: 2026-11-28 13:24:10
      ============================================================================== -->
-<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128120834">
+<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128122409">
   <category name="Scripts">
     <reapack name="FK_UlanziD100H_OSC_Manager.lua" type="script" desc="Ulanzi D100H OSC Manager">
       <metadata>
         <description>Ulanzi D100H OSC Manager</description>
       </metadata>
-      <version name="1.0.0" author="Florian Kümmerle (FK)" time="2026-11-28T12:08:34Z">
+      <version name="1.0.0" author="Florian Kümmerle (FK)" time="2026-11-28T12:24:09Z">
         <changelog>Initial release: GUI configuration, OSC generator, Ulanzi Studio export</changelog>
-        <source main="main" file="reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua">reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
-        <source file="reapack/OSC/UlanziD100H.ReaperOSC" type="data">reapack/OSC/UlanziD100H.ReaperOSC</source>
+        <source main="main" file="Scripts/FK_UlanziD100H_OSC_Manager.lua">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
+        <source file="OSC/UlanziD100H.ReaperOSC" type="data">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/OSC/UlanziD100H.ReaperOSC</source>
       </version>
     </reapack>
   </category>

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
-# Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml
-# Version:   1.0.0
-# Stand:     2026-11-28 13:05:28
+# Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml (file:/// URIs)
+# Version:   1.0.1
+# Stand:     2026-11-28 13:23:04
 # Autor:     Florian Kümmerle (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -16,13 +16,16 @@ für ReaPack ohne externe Abhängigkeiten (nur Python Standardbibliothek).
 Verhalten:
 - Durchsucht das Verzeichnis `Scripts/` nach Lua-Dateien.
 - Parst die ReaPack-Metadatenheader (@description, @author, @version, @changelog, @provides, @about).
-- Generiert eine valide XML-Struktur mit relativen Dateipfaden (ohne GitHub-URLs).
+- Generiert für alle <source>-Tags vollständige file:///-URIs mit absoluten Vorwärts-Slashes,
+  damit ReaPacks interne libcurl-Engine lokale Dateien direkt und fehlerfrei laden kann
+  (behebt libcurl Error 6 'Could not resolve host').
 - Aktualisiert sowohl `reapack/index.xml` als auch den Root-Mirror `index.xml`.
 """
 
 import os
 import re
 import sys
+from pathlib import Path
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 import xml.dom.minidom as minidom
@@ -72,7 +75,7 @@ def parse_reapack_header(file_path: str) -> dict:
 
 
 def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge (Local)") -> str:
-    """Erstellt den XML-Inhalt für die ReaPack index.xml."""
+    """Erstellt den XML-Inhalt für die ReaPack index.xml mit absoluten file:/// URIs."""
     scripts_dir = os.path.join(reapack_dir, "Scripts")
     osc_dir = os.path.join(reapack_dir, "OSC")
 
@@ -112,20 +115,20 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
                 change_elem = ET.SubElement(ver_elem, "changelog")
                 change_elem.text = meta["changelog"]
 
-                # Main Lua Skript Source (relativer lokaler Pfad)
+                # Main Lua Skript Source (Absolute file:/// URI für libcurl)
                 main_src = ET.SubElement(ver_elem, "source")
                 main_src.set("main", "main")
                 main_src.set("file", f"Scripts/{file_name}")
-                main_src.text = f"Scripts/{file_name}"
+                main_src.text = Path(full_path).resolve().as_uri()
 
                 # Zusätzliche Dateien (z.B. OSC-Patterndatei)
-                # Falls in @provides definiert oder automatisch gefunden
                 osc_file = "UlanziD100H.ReaperOSC"
-                if os.path.exists(os.path.join(osc_dir, osc_file)):
+                osc_full_path = os.path.join(osc_dir, osc_file)
+                if os.path.exists(osc_full_path):
                     data_src = ET.SubElement(ver_elem, "source")
                     data_src.set("file", f"OSC/{osc_file}")
                     data_src.set("type", "data")
-                    data_src.text = f"OSC/{osc_file}"
+                    data_src.text = Path(osc_full_path).resolve().as_uri()
 
     # Pretty-Print XML mit minidom
     raw_xml = ET.tostring(index_elem, encoding="utf-8")
@@ -143,7 +146,7 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
 
     comment_header = f"""<!-- ==============================================================================
      Dateipfad: reapack/index.xml
-     Zweck:     Lokaler ReaPack Offline-Repository-Index (100% Dateisystem)
+     Zweck:     Lokaler ReaPack Offline-Repository-Index mit file:/// URIs
      Generiert: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
      ============================================================================== -->\n"""
 
@@ -156,7 +159,7 @@ def main():
     reapack_dir = os.path.join(project_root, "reapack") if os.path.basename(script_dir) != "reapack" else script_dir
 
     print("=" * 70)
-    print(" ReaPack Offline Index Generator (Lokales Repository)")
+    print(" ReaPack Offline Index Generator (file:/// URIs)")
     print(f" Ziel-Verzeichnis: {reapack_dir}")
     print("=" * 70)
 
@@ -168,19 +171,16 @@ def main():
         f.write(xml_content)
     print(f"[OK] index.xml erfolgreich erstellt: {target_reapack_xml}")
 
-    # 2. Schreibe Root Mirror index.xml (angepasst für Root-Import)
-    root_xml_content = xml_content.replace('file="Scripts/', 'file="reapack/Scripts/').replace(
-        '>Scripts/', '>reapack/Scripts/').replace('file="OSC/', 'file="reapack/OSC/').replace(
-        '>OSC/', '>reapack/OSC/')
+    # 2. Schreibe Root Mirror index.xml
     target_root_xml = os.path.join(project_root, "index.xml")
     with open(target_root_xml, "w", encoding="utf-8") as f:
-        f.write(root_xml_content)
+        f.write(xml_content)
     print(f"[OK] Root-Mirror index.xml erfolgreich aktualisiert: {target_root_xml}")
 
-    print("\n[FERTIG] Lokale ReaPack index.xml ist bereit!")
+    print("\n[FERTIG] Lokale ReaPack index.xml mit file:/// URIs ist bereit!")
     print("Du kannst das Repository in REAPER nun importieren über:")
     print("  ReaPack > Manage repositories > Import/export > Import repositories...")
-    print(f"  URL / Pfad: file:///{target_reapack_xml.replace(os.sep, '/')}")
+    print(f"  URL / Pfad: {Path(target_reapack_xml).resolve().as_uri()}")
     print("=" * 70)
 
 
