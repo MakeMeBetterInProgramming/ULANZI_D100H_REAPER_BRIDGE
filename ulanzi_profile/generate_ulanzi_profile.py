@@ -30,6 +30,9 @@ Funktionsweise:
 import os
 import json
 import glob
+import io
+import uuid
+import zipfile
 from pathlib import Path
 from datetime import datetime
 
@@ -499,14 +502,24 @@ def generate_markdown_setup_guide(output_path: str):
         "",
         "---",
         "",
-        "## 5. Schritt-für-Schritt Einrichtung in Ulanzi Studio",
+        "## 5. Einrichtung in Ulanzi Studio",
         "",
-        "1. Öffne die **Ulanzi Studio** Software auf deinem Computer.",
-        "2. Wähle dein **D100H** Gerät aus.",
-        "3. Klicke für jede Taste (1 bis 7) auf den gewünschten Klick-Typ (**Single Click**, **Double Click** oder **Triple Click**).",
-        "4. Weise als Aktion den Typ **Hotkey** bzw. **Shortcut** zu und tippe die entsprechende Tastenkombination aus den obigen Tabellen ein.",
-        "5. Speichere das Profil in Ulanzi Studio ab.",
-        "6. Fertig! Sobald REAPER geöffnet ist, werden alle 26 Aktionen verzögerungsfrei und ohne System-Warntöne in REAPER ausgeführt.",
+        "### Methode A: Direkter 1-Klick Profil-Import (Empfohlen)",
+        "Im Ordner `ulanzi_profile/` liegt die fertig vorkonfigurierte Profildatei `REAPER_D100H_Profil.ulanziDeckProfile` bereit:",
+        "1. Öffne **Ulanzi Studio** auf deinem PC.",
+        "2. Wähle dein **D100H (Dial)** Gerät aus.",
+        "3. Klicke im Profilmenü oben auf **Profil importieren** (oder ziehe die Datei per Drag & Drop in das Fenster).",
+        "4. Wähle die Datei `ulanzi_profile/REAPER_D100H_Profil.ulanziDeckProfile` aus.",
+        "5. Fertig! Alle 26 Aktionen (Dial + 7 Tasten mit Single, Double und Triple Click) sind sofort einsatzbereit.",
+        "",
+        "### Methode B: Manuelle Konfiguration nach Referenztabelle",
+        "Falls du die Tasten manuell in einem bestehenden Profil zuweisen möchtest:",
+        "1. Öffne **Ulanzi Studio** und wähle dein **D100H** Gerät.",
+        "2. Wähle für die Tasten 1 bis 7 das Plugin **Aktionsauslöser > Aktionskombination** (`com.ulanzi.ulanzideck.keylogic.combo`).",
+        "3. Klicke auf die jeweilige Klick-Ebene (**Single Click**, **Double Click** oder **Triple Click / Long Press**).",
+        "4. Weise als Unteraktion **System > Tastenkombination** zu und trage die Hotkeys aus den obigen Tabellen ein.",
+        "5. Für den Drehregler (Encoder) trage die 5 Shortcuts aus Abschnitt 1 direkt in die Regler-Gesten ein.",
+        "6. Speichere das Profil ab.",
         ""
     ])
 
@@ -516,37 +529,248 @@ def generate_markdown_setup_guide(output_path: str):
     print(f"[OK] Einrichtungsanleitung erfolgreich erstellt: {output_path}")
 
 
+def process_ulanzi_deck_profile(t_file: str, out_file: str):
+    """
+    Entpackt ein .ulanziDeckProfile (bestehend aus #Version: 2\\n + ZIP-Archiv),
+    injiziert die 26 Aktionen (Dial + 7 Tasten mit Single/Double/Triple Press)
+    und packt es als importierbares Profil neu.
+    """
+    with open(t_file, "rb") as f:
+        raw_data = f.read()
+
+    pk_idx = raw_data.find(b"PK")
+    if pk_idx == -1:
+        raise ValueError("Keine ZIP-Signatur ('PK') in der Vorlage gefunden.")
+
+    header = raw_data[:pk_idx]
+    in_zip = zipfile.ZipFile(io.BytesIO(raw_data[pk_idx:]))
+    out_buf = io.BytesIO()
+    out_zip = zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED)
+
+    # 7 Tasten-Koordinaten im D100H Keypad
+    # 2_1: Button 1, 0_1: Button 2, 0_0: Button 3, 1_0: Button 4, 1_1: Button 5, 2_0: Button 6, 2_2: Button 7
+    button_coords = ["2_1", "0_1", "0_0", "1_0", "1_1", "2_0", "2_2"]
+
+    single_labels = {
+        1: "1: Play",
+        2: "2: Stop",
+        3: "3: Record",
+        4: "4: Metronome",
+        5: "5: Split",
+        6: "6: Undo",
+        7: "7: Redo"
+    }
+    double_labels = {
+        1: "1: Start",
+        2: "2: End",
+        3: "3: Loop",
+        4: "4: Marker",
+        5: "5: ItemStart",
+        6: "6: PrevTrack",
+        7: "7: NextTrack"
+    }
+    triple_labels = {
+        1: "1: Mute",
+        2: "2: Solo",
+        3: "3: RecArm",
+        4: "4: FXChain",
+        5: "5: RemoveItem",
+        6: "6: ZoomOut",
+        7: "7: ZoomIn"
+    }
+
+    for item in in_zip.infolist():
+        content_bytes = in_zip.read(item.filename)
+
+        if item.filename.endswith("manifest.json") and "Profiles" in item.filename:
+            # Page Manifest: Controller & Tasten befüllen
+            page_data = json.loads(content_bytes.decode("utf-8"))
+            controllers = page_data.get("Controllers", [])
+
+            for ctrl in controllers:
+                ctrl_type = ctrl.get("Type")
+
+                if ctrl_type == "Encoder":
+                    # Drehregler (5 Aktionen)
+                    ctrl["Actions"]["0_2"] = {
+                        "Action": "com.ulanzi.ulanzideck.system.hotkey",
+                        "ActionID": str(uuid.uuid4()),
+                        "ActionParam": {
+                            "knob_rotate_left": {"Hotkey": "Strg+Umschalt+Alt+F13"},
+                            "knob_rotate_right": {"Hotkey": "Strg+Umschalt+Alt+F14"},
+                            "knob_press": {"Hotkey": "Strg+Umschalt+Alt+F15"},
+                            "knob_hold_left": {"Hotkey": "Strg+Umschalt+Alt+F16"},
+                            "knob_hold_right": {"Hotkey": "Strg+Umschalt+Alt+F17"}
+                        },
+                        "LinkedTitle": True,
+                        "Name": "Tastenkombination",
+                        "Plugin": {
+                            "Name": "System",
+                            "UUID": "com.ulanzi.deck.system",
+                            "Version": "1.0"
+                        },
+                        "ViewParam": [
+                            {
+                                "IconRel": "",
+                                "Text": "REAPER Scrub"
+                            }
+                        ]
+                    }
+
+                elif ctrl_type == "Keypad":
+                    # 7 Tasten mit je 3 Aktionen (Single, Double, Triple Click)
+                    keypad_actions = ctrl.setdefault("Actions", {})
+
+                    for btn_idx, coord in enumerate(button_coords, start=1):
+                        sub_actions = [
+                            # 0: Single Click
+                            {
+                                "Action": "com.ulanzi.ulanzideck.system.hotkey",
+                                "ActionID": str(uuid.uuid4()),
+                                "ActionParam": {
+                                    "Hotkey": f"Strg+Umschalt+Alt+F{17 + btn_idx}"
+                                },
+                                "LinkedTitle": True,
+                                "Name": "Tastenkombination",
+                                "Plugin": {
+                                    "Name": "System",
+                                    "UUID": "com.ulanzi.deck.system",
+                                    "Version": "1.0"
+                                },
+                                "ViewParam": [
+                                    {
+                                        "Icon": "Images/btn_hotkey.png",
+                                        "IconRel": "",
+                                        "Text": single_labels[btn_idx]
+                                    }
+                                ]
+                            },
+                            # 1: Double Click
+                            {
+                                "Action": "com.ulanzi.ulanzideck.system.hotkey",
+                                "ActionID": str(uuid.uuid4()),
+                                "ActionParam": {
+                                    "Hotkey": f"Strg+Umschalt+Win+F{12 + btn_idx}"
+                                },
+                                "LinkedTitle": True,
+                                "Name": "Tastenkombination",
+                                "Plugin": {
+                                    "Name": "System",
+                                    "UUID": "com.ulanzi.deck.system",
+                                    "Version": "1.0"
+                                },
+                                "ViewParam": [
+                                    {
+                                        "Icon": "Images/btn_hotkey.png",
+                                        "IconRel": "",
+                                        "Text": double_labels[btn_idx]
+                                    }
+                                ]
+                            },
+                            # 2: Triple Click / Long Press
+                            {
+                                "Action": "com.ulanzi.ulanzideck.system.hotkey",
+                                "ActionID": str(uuid.uuid4()),
+                                "ActionParam": {
+                                    "Hotkey": f"Alt+Umschalt+Win+F{12 + btn_idx}"
+                                },
+                                "LinkedTitle": True,
+                                "Name": "Tastenkombination",
+                                "Plugin": {
+                                    "Name": "System",
+                                    "UUID": "com.ulanzi.deck.system",
+                                    "Version": "1.0"
+                                },
+                                "ViewParam": [
+                                    {
+                                        "Icon": "Images/btn_hotkey.png",
+                                        "IconRel": "",
+                                        "Text": triple_labels[btn_idx]
+                                    }
+                                ]
+                            }
+                        ]
+
+                        keypad_actions[coord] = {
+                            "Action": "com.ulanzi.ulanzideck.keylogic.combo",
+                            "ActionID": str(uuid.uuid4()),
+                            "ActionParam": {
+                                "Actions": sub_actions
+                            },
+                            "LinkedTitle": True,
+                            "Name": "Aktionskombination",
+                            "Plugin": {
+                                "Name": "Aktionsauslöser",
+                                "UUID": "com.ulanzi.deck.keylogic",
+                                "Version": "1.0"
+                            },
+                            "ViewParam": [
+                                {
+                                    "IconRel": ""
+                                }
+                            ]
+                        }
+
+            content_bytes = json.dumps(page_data, indent=2, ensure_ascii=False).encode("utf-8")
+
+        elif item.filename.endswith("manifest.json") and "Profiles" not in item.filename:
+            # Root Profile Manifest
+            root_data = json.loads(content_bytes.decode("utf-8"))
+            root_data["Name"] = "REAPER DAW"
+            content_bytes = json.dumps(root_data, indent=2, ensure_ascii=False).encode("utf-8")
+
+        out_zip.writestr(item, content_bytes)
+
+    out_zip.close()
+    final_output = header + out_buf.getvalue()
+
+    with open(out_file, "wb") as f:
+        f.write(final_output)
+
+    print(f"[OK] UlanziDeck-Profil erfolgreich generiert: {out_file} ({len(final_output)} Bytes)")
+
+
 def process_template_if_present(profile_dir: str):
     """
-    Sucht nach template.* Dateien im Profilordner und erzeugt ein
+    Sucht nach template* Dateien im Profilordner und erzeugt ein
     maßgeschneidertes REAPER_D100H_Profil.<ext>.
+    Unterstützt sowohl .ulanziDeckProfile Archive als auch Standard-.json Dateien.
     """
-    templates = glob.glob(os.path.join(profile_dir, "template.*"))
+    templates = glob.glob(os.path.join(profile_dir, "template*.*"))
     if not templates:
-        print("[INFO] Keine template.* Datei in ulanzi_profile/ gefunden.")
+        print("[INFO] Keine template* Datei in ulanzi_profile/ gefunden.")
         print("       Es wurden das Standard-JSON-Profil und die Dokumentation erzeugt.")
         return
 
     for t_file in templates:
+        # Nicht die Zieldatei selbst matchen
+        if "REAPER_D100H_Profil" in os.path.basename(t_file):
+            continue
+
         ext = os.path.splitext(t_file)[1]
         out_file = os.path.join(profile_dir, f"REAPER_D100H_Profil{ext}")
         print(f"[TEMPLATE] Gefunden: {t_file} -> Erzeuge {out_file}...")
 
-        try:
-            with open(t_file, "r", encoding="utf-8") as f:
-                template_data = json.load(f)
+        if ext.lower() == ".ulanzideckprofile":
+            try:
+                process_ulanzi_deck_profile(t_file, out_file)
+            except Exception as e:
+                print(f"[WARNUNG] Konnte .ulanziDeckProfile {t_file} nicht verarbeiten: {e}")
+        else:
+            try:
+                with open(t_file, "r", encoding="utf-8") as f:
+                    template_data = json.load(f)
 
-            # Falls es ein Dictionary ist, aktualisieren wir den Profilnamen
-            if isinstance(template_data, dict):
-                template_data["profileName"] = "REAPER D100H (v1.1.0)"
-                template_data["reaperMappings"] = MAPPINGS_26
+                if isinstance(template_data, dict):
+                    template_data["profileName"] = "REAPER D100H (v1.1.0)"
+                    template_data["reaperMappings"] = MAPPINGS_26
 
-            with open(out_file, "w", encoding="utf-8") as f:
-                json.dump(template_data, f, indent=2, ensure_ascii=False)
+                with open(out_file, "w", encoding="utf-8") as f:
+                    json.dump(template_data, f, indent=2, ensure_ascii=False)
 
-            print(f"[OK] Profil aus Template erfolgreich generiert: {out_file}")
-        except Exception as e:
-            print(f"[WARNUNG] Template {t_file} konnte nicht als JSON geparst werden ({e}).")
+                print(f"[OK] Profil aus Template erfolgreich generiert: {out_file}")
+            except Exception as e:
+                print(f"[WARNUNG] Template {t_file} konnte nicht als JSON geparst werden ({e}).")
 
 
 def main():

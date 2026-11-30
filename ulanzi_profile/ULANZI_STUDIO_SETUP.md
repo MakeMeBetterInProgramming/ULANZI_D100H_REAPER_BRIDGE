@@ -2,7 +2,7 @@
 
 > **Gerät:** Ulanzi D100H (Endlos-Drehregler mit Push + 7 Hardware-Tasten)  
 > **Protokoll:** HID-zu-OSC Bridge (`bridge.py`) -> Cockos REAPER DAW  
-> **Stand:** 2026-11-28 16:18:00 | Version: 1.1.0  
+> **Stand:** 2026-11-28 16:27:35 | Version: 1.1.0  
 > **Autor:** Frank Kuempel (FK)
 
 Dieses Dokument enthält die exakten Tastenkombinationen für alle **26 Hardware-Funktionen** des Ulanzi D100H.
@@ -63,11 +63,21 @@ Dieses Dokument enthält die exakten Tastenkombinationen für alle **26 Hardware
 
 ---
 
-## 5. Schritt-für-Schritt Einrichtung in Ulanzi Studio
+## 5. Einrichtung in Ulanzi Studio
 
-1. Öffne die **Ulanzi Studio** Software auf deinem Computer.
-2. Wähle dein **D100H** Gerät aus.
-3. Klicke für jede Taste (1 bis 7) auf den gewünschten Klick-Typ (**Single Click**, **Double Click** oder **Triple Click**).
-4. Weise als Aktion den Typ **Hotkey** bzw. **Shortcut** zu und tippe die entsprechende Tastenkombination aus den obigen Tabellen ein.
-5. Speichere das Profil in Ulanzi Studio ab.
-6. Fertig! Sobald REAPER geöffnet ist, werden alle 26 Aktionen verzögerungsfrei und ohne System-Warntöne in REAPER ausgeführt.
+### Methode A: Direkter 1-Klick Profil-Import (Empfohlen)
+Im Ordner `ulanzi_profile/` liegt die fertig vorkonfigurierte Profildatei `REAPER_D100H_Profil.ulanziDeckProfile` bereit:
+1. Öffne **Ulanzi Studio** auf deinem PC.
+2. Wähle dein **D100H (Dial)** Gerät aus.
+3. Klicke im Profilmenü oben auf **Profil importieren** (oder ziehe die Datei per Drag & Drop in das Fenster).
+4. Wähle die Datei `ulanzi_profile/REAPER_D100H_Profil.ulanziDeckProfile` aus.
+5. Fertig! Alle 26 Aktionen (Dial + 7 Tasten mit Single, Double und Triple Click) sind sofort einsatzbereit.
+
+### Methode B: Manuelle Konfiguration nach Referenztabelle
+Falls du die Tasten manuell in einem bestehenden Profil zuweisen möchtest:
+1. Öffne **Ulanzi Studio** und wähle dein **D100H** Gerät.
+2. Wähle für die Tasten 1 bis 7 das Plugin **Aktionsauslöser > Aktionskombination** (`com.ulanzi.ulanzideck.keylogic.combo`).
+3. Klicke auf die jeweilige Klick-Ebene (**Single Click**, **Double Click** oder **Triple Click / Long Press**).
+4. Weise als Unteraktion **System > Tastenkombination** zu und trage die Hotkeys aus den obigen Tabellen ein.
+5. Für den Drehregler (Encoder) trage die 5 Shortcuts aus Abschnitt 1 direkt in die Regler-Gesten ein.
+6. Speichere das Profil ab.

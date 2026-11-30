@@ -43,7 +43,7 @@ for xml_file in ["index.xml", "reapack/index.xml"]:
         print(f"[FEHLER] {xml_file}: {e}")
         sys.exit(1)
 
-print("\n=== 2. JSON-VALIDIERUNG ===")
+print("\n=== 2. JSON- & PROFIL-VALIDIERUNG ===")
 for json_file in ["bridge/config.json", "ulanzi_profile/REAPER_D100H_Profile.json"]:
     try:
         with open(json_file, "r", encoding="utf-8") as f:
@@ -61,6 +61,32 @@ for json_file in ["bridge/config.json", "ulanzi_profile/REAPER_D100H_Profile.jso
             print(f"[OK] {json_file}: Gültiges Ulanzi-Studio-Profil mit {len(actions)} Aktionen.")
     except Exception as e:
         print(f"[FEHLER] {json_file}: {e}")
+        sys.exit(1)
+
+deck_profile = "ulanzi_profile/REAPER_D100H_Profil.ulanziDeckProfile"
+if os.path.exists(deck_profile):
+    try:
+        import zipfile, io
+        with open(deck_profile, "rb") as f:
+            raw = f.read()
+        pk = raw.find(b"PK")
+        assert pk != -1, "ZIP-Signatur PK fehlt!"
+        z = zipfile.ZipFile(io.BytesIO(raw[pk:]))
+        found_page = False
+        for name in z.namelist():
+            if "Profiles" in name and name.endswith("manifest.json"):
+                page = json.loads(z.read(name).decode("utf-8"))
+                encoder = [c for c in page["Controllers"] if c["Type"] == "Encoder"][0]
+                keypad = [c for c in page["Controllers"] if c["Type"] == "Keypad"][0]
+                assert "0_2" in encoder["Actions"], "Encoder 0_2 fehlt!"
+                assert len(keypad["Actions"]) == 7, f"Erwartet 7 Tasten, aber {len(keypad['Actions'])} gefunden!"
+                for coord, act in keypad["Actions"].items():
+                    assert len(act["ActionParam"]["Actions"]) == 3, f"Taste {coord} hat keine 3 Aktionen!"
+                found_page = True
+        assert found_page, "Kein Page-Manifest im Deck-Profil gefunden!"
+        print(f"[OK] {deck_profile}: Gültiges .ulanziDeckProfile mit 5 Dial-Aktionen und 7 Tasten x 3 Klick-Ebenen (26 Aktionen).")
+    except Exception as e:
+        print(f"[FEHLER] {deck_profile}: {e}")
         sys.exit(1)
 
 print("\n=== 3. PYTHON-KOMPILIERUNG & SYNTAX ===")
