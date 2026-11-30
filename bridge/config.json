@@ -1,0 +1,119 @@
+{
+  "network": {
+    "reaper_ip": "127.0.0.1",
+    "reaper_port": 8000,
+    "client_port": 9000
+  },
+  "behavior": {
+    "require_reaper_focus": true,
+    "suppress_hotkeys": true,
+    "use_native_windows_hook": true,
+    "debug_logging": false
+  },
+  "acceleration": {
+    "enabled": true,
+    "fast_threshold_ms": 45,
+    "medium_threshold_ms": 110,
+    "fast_multiplier": 5.0,
+    "medium_multiplier": 2.5,
+    "slow_multiplier": 1.0
+  },
+  "mappings": {
+    "dial_left": {
+      "hotkey": "ctrl+alt+shift+f13",
+      "type": "rotary",
+      "osc_address": "/ulanzi/dial/step",
+      "base_value": -1.0,
+      "mode": "osc_step",
+      "reaper_action_slow": 40140,
+      "reaper_action_fast": 40142,
+      "desc": "Drehregler links (Timeline Scrub / Step zurück)"
+    },
+    "dial_right": {
+      "hotkey": "ctrl+alt+shift+f14",
+      "type": "rotary",
+      "osc_address": "/ulanzi/dial/step",
+      "base_value": 1.0,
+      "mode": "osc_step",
+      "reaper_action_slow": 40141,
+      "reaper_action_fast": 40143,
+      "desc": "Drehregler rechts (Timeline Scrub / Step vor)"
+    },
+    "dial_press": {
+      "hotkey": "ctrl+alt+shift+f15",
+      "type": "button",
+      "osc_address": "/action/40297",
+      "osc_arg": 1.0,
+      "desc": "Drehregler Klick: Unselect all tracks/items/envelope points"
+    },
+    "dial_shift_left": {
+      "hotkey": "ctrl+alt+shift+f16",
+      "type": "rotary",
+      "osc_address": "/zoom/x",
+      "base_value": -1.0,
+      "mode": "osc_step",
+      "reaper_action_slow": 1011,
+      "reaper_action_fast": 1011,
+      "desc": "Drehregler gedrückt + links: Horizontal Zoom out"
+    },
+    "dial_shift_right": {
+      "hotkey": "ctrl+alt+shift+f17",
+      "type": "rotary",
+      "osc_address": "/zoom/x",
+      "base_value": 1.0,
+      "mode": "osc_step",
+      "reaper_action_slow": 1012,
+      "reaper_action_fast": 1012,
+      "desc": "Drehregler gedrückt + rechts: Horizontal Zoom in"
+    },
+    "button_1": {
+      "hotkey": "ctrl+alt+shift+f18",
+      "type": "button",
+      "osc_address": "/action/1007",
+      "osc_arg": 1.0,
+      "desc": "Taste 1: Transport: Play"
+    },
+    "button_2": {
+      "hotkey": "ctrl+alt+shift+f19",
+      "type": "button",
+      "osc_address": "/action/1016",
+      "osc_arg": 1.0,
+      "desc": "Taste 2: Transport: Stop"
+    },
+    "button_3": {
+      "hotkey": "ctrl+alt+shift+f20",
+      "type": "button",
+      "osc_address": "/action/1013",
+      "osc_arg": 1.0,
+      "desc": "Taste 3: Transport: Record"
+    },
+    "button_4": {
+      "hotkey": "ctrl+alt+shift+f21",
+      "type": "button",
+      "osc_address": "/action/40364",
+      "osc_arg": 1.0,
+      "desc": "Taste 4: Options: Toggle metronome"
+    },
+    "button_5": {
+      "hotkey": "ctrl+alt+shift+f22",
+      "type": "button",
+      "osc_address": "/action/40757",
+      "osc_arg": 1.0,
+      "desc": "Taste 5: Item: Split items at edit cursor"
+    },
+    "button_6": {
+      "hotkey": "ctrl+alt+shift+f23",
+      "type": "button",
+      "osc_address": "/action/40029",
+      "osc_arg": 1.0,
+      "desc": "Taste 6: Edit: Undo"
+    },
+    "button_7": {
+      "hotkey": "ctrl+alt+shift+f24",
+      "type": "button",
+      "osc_address": "/action/40030",
+      "osc_arg": 1.0,
+      "desc": "Taste 7: Edit: Redo"
+    }
+  }
+}

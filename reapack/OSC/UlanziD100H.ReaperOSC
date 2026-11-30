@@ -1,0 +1,78 @@
+# ==============================================================================
+# Dateipfad: reapack/OSC/UlanziD100H.ReaperOSC
+# Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
+# Version:   1.0.0
+# Autor:     Florian Kümmerle (FK)
+# Lizenz:    MIT
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Globale Geräteeinstellungen
+# Da der D100H als kompakter Jog/Shuttle- & Action-Controller fungiert,
+# beschränken wir das automatische Polling von Großbanken, um minimale Latenz
+# zu gewährleisten.
+# ------------------------------------------------------------------------------
+DEVICE_TRACK_COUNT 0
+DEVICE_SEND_COUNT 0
+DEVICE_RECEIVE_COUNT 0
+DEVICE_FX_COUNT 0
+DEVICE_FX_PARAM_COUNT 0
+DEVICE_MARKER_COUNT 0
+DEVICE_REGION_COUNT 0
+
+# ------------------------------------------------------------------------------
+# 1. Transport-Steuerung
+# t = Toggle / Trigger (Wert 1.0 feuert Befehl, Wert 0.0 ignoriert)
+# b = Binary Trigger
+# ------------------------------------------------------------------------------
+PLAY            t/play          b/play          t/ulanzi/button/play
+STOP            t/stop          b/stop          t/ulanzi/button/stop
+RECORD          t/record        b/record        t/ulanzi/button/record
+PAUSE           t/pause         b/pause         t/ulanzi/button/pause
+REPEAT          t/repeat        b/repeat        t/ulanzi/button/repeat
+
+# ------------------------------------------------------------------------------
+# 2. Timeline-Scrubbing, Jog & Navigation (Rotary / Relative Multiplier)
+# r = Rotary Relative Message (akzeptiert positive/negative Float-Werte für Speed/Step)
+# ------------------------------------------------------------------------------
+SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub
+JOG             r/jog           r/ulanzi/dial/jog
+
+# ------------------------------------------------------------------------------
+# 3. Zoom-Steuerung (Horizontal & Vertikal)
+# Unterstützt sowohl relative Drehgeber (r) als auch diskrete Step-Impulse (b)
+# ------------------------------------------------------------------------------
+ZOOM_X-         r/zoom/x        b/zoom/x/-      r/ulanzi/dial/zoom_x
+ZOOM_X+         r/zoom/x        b/zoom/x/+      r/ulanzi/dial/zoom_x
+ZOOM_Y-         r/zoom/y        b/zoom/y/-      r/ulanzi/dial/zoom_y
+ZOOM_Y+         r/zoom/y        b/zoom/y/+      r/ulanzi/dial/zoom_y
+
+# ------------------------------------------------------------------------------
+# 4. Timeline- & Projekt-Scrollen
+# ------------------------------------------------------------------------------
+SCROLL_X-       r/scroll/x      b/scroll/x/-    r/ulanzi/dial/scroll_x
+SCROLL_X+       r/scroll/x      b/scroll/x/+    r/ulanzi/dial/scroll_x
+SCROLL_Y-       r/scroll/y      b/scroll/y/-    r/ulanzi/dial/scroll_y
+SCROLL_Y+       r/scroll/y      b/scroll/y/+    r/ulanzi/dial/scroll_y
+
+# ------------------------------------------------------------------------------
+# 5. Steuerung des aktuell ausgewählten Tracks (Selected Track)
+# n = Normalized Float (0.0 bis 1.0)
+# r = Relative Rotary Encoder Input (+/- Step)
+# ------------------------------------------------------------------------------
+TRACK_VOLUME    n/track/volume  r/track/volume  r/ulanzi/dial/volume    n/track/@/volume    r/track/@/volume
+TRACK_PAN       n/track/pan     r/track/pan     r/ulanzi/dial/pan       n/track/@/pan       r/track/@/pan
+TRACK_MUTE      t/track/mute    b/track/mute    t/track/@/mute
+TRACK_SOLO      t/track/solo    b/track/solo    t/track/@/solo
+TRACK_RECARM    t/track/recarm  b/track/recarm  t/track/@/recarm
+
+# ------------------------------------------------------------------------------
+# 6. Universelle REAPER Action-Trigger (Native, Custom & SWS Actions)
+# i/action/@     = Trigger über numerische Action-ID in der OSC-Adresse (z.B. /action/40001)
+# t/action/@     = Toggle-Trigger über Adress-Wildcard
+# s/action/@     = String-ID Support für SWS & ReaScript GUIDs (z.B. /action/_SWS_ABOUT)
+# s/action/str   = String-ID als OSC-Payload
+# ------------------------------------------------------------------------------
+ACTION          i/action        t/action/@      i/action/@      s/action/@      s/action/str
+ACTION          t/ulanzi/action/@   i/ulanzi/action/@   s/ulanzi/action/@
+ACTION          t/ulanzi/button/@   i/ulanzi/button/@

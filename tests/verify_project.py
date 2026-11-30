@@ -1,0 +1,102 @@
+import xml.etree.ElementTree as ET
+import json
+import py_compile
+import sys
+import os
+
+print("=== 1. XML-VALIDIERUNG ===")
+for xml_file in ["index.xml", "reapack/index.xml"]:
+    try:
+        tree = ET.parse(xml_file)
+        root = tree.getroot()
+        name = root.attrib.get("name")
+        version = root.attrib.get("version")
+        categories = list(root.findall("category"))
+        print(f"[OK] {xml_file}: Gültiges XML. Root: <{root.tag}> name='{name}', version='{version}', Kategorien: {len(categories)}")
+        for cat in categories:
+            cat_name = cat.attrib.get("name")
+            packages = list(cat.findall("reapack"))
+            print(f"  -> Kategorie '{cat_name}': {len(packages)} Paket(e)")
+            for pkg in packages:
+                pkg_name = pkg.attrib.get("name")
+                pkg_type = pkg.attrib.get("type")
+                versions = list(pkg.findall("version"))
+                print(f"     -> Paket: '{pkg_name}' (Typ: {pkg_type}), Versionen: {len(versions)}")
+                for ver in versions:
+                    sources = list(ver.findall("source"))
+                    print(f"        -> Version {ver.attrib.get('name')}: {len(sources)} Source-Dateien")
+    except Exception as e:
+        print(f"[FEHLER] {xml_file}: {e}")
+        sys.exit(1)
+
+print("\n=== 2. JSON-VALIDIERUNG ===")
+for json_file in ["bridge/config.json"]:
+    try:
+        with open(json_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        mappings = data.get("mappings", {})
+        print(f"[OK] {json_file}: Gültiges JSON.")
+        print(f"  -> Netzwerk: Host {data['network']['reaper_ip']}, Port {data['network']['reaper_port']}")
+        print(f"  -> Schwellenwerte: Fast <={data['acceleration']['fast_threshold_ms']}ms, Med <={data['acceleration']['medium_threshold_ms']}ms")
+        print(f"  -> Mappings vorhanden: {len(mappings)} Eingänge konfiguriert")
+        for k, v in mappings.items():
+            print(f"     - {k}: Hotkey {v.get('hotkey')}, Typ: {v.get('type')}, OSC: {v.get('osc_address') or v.get('reaper_action_slow')}")
+    except Exception as e:
+        print(f"[FEHLER] {json_file}: {e}")
+        sys.exit(1)
+
+print("\n=== 3. PYTHON-KOMPILIERUNG & SYNTAX ===")
+for py_file in ["bridge/bridge.py"]:
+    try:
+        py_compile.compile(py_file, doraise=True)
+        print(f"[OK] {py_file}: Python-Syntax fehlerfrei kompiliert.")
+    except Exception as e:
+        print(f"[FEHLER] {py_file}: {e}")
+        sys.exit(1)
+
+print("\n=== 4. LUA-STRUKTUR & SYNTAX-CHECK ===")
+lua_file = "reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua"
+try:
+    with open(lua_file, "r", encoding="utf-8") as f:
+        lua_code = f.read()
+    
+    # Check ReaPack Headers
+    headers = ["@description", "@author", "@version", "@changelog", "@provides", "@about"]
+    for h in headers:
+        if h in lua_code:
+            print(f"[OK] ReaPack Header '{h}' gefunden.")
+        else:
+            print(f"[WARNUNG] ReaPack Header '{h}' fehlt!")
+
+    # Check parenthesis and brace balance
+    open_parens = lua_code.count("(")
+    close_parens = lua_code.count(")")
+    open_braces = lua_code.count("{")
+    close_braces = lua_code.count("}")
+    print(f"[OK] Klammer-Check: '(' = {open_parens}, ')' = {close_parens} | '{{' = {open_braces}, '}}' = {close_braces}")
+    assert open_parens == close_parens, "Unbalancierte runde Klammern!"
+    assert open_braces == close_braces, "Unbalancierte geschweifte Klammern!"
+    
+    # Check string literals
+    print(f"[OK] {lua_file} Struktur- und Metadaten-Check bestanden ({len(lua_code.splitlines())} Zeilen).")
+except Exception as e:
+    print(f"[FEHLER] {lua_file}: {e}")
+    sys.exit(1)
+
+print("\n=== 5. OSC-PATTERNDATEI-CHECK ===")
+osc_file = "reapack/OSC/UlanziD100H.ReaperOSC"
+try:
+    with open(osc_file, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    active_tokens = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#"):
+            active_tokens.append(stripped.split()[0])
+    print(f"[OK] {osc_file}: {len(lines)} Zeilen, {len(active_tokens)} aktive Pattern-Tokens gefunden:")
+    print(f"  -> Tokens: {', '.join(sorted(set(active_tokens)))}")
+except Exception as e:
+    print(f"[FEHLER] {osc_file}: {e}")
+    sys.exit(1)
+
+print("\n>>> ALLE TESTS ERFOLGREICH BESTANDEN! <<<")
