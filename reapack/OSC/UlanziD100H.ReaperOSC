@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: reapack/OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.0.0
-# Stand:     2026-11-28 13:05:28
+# Version:   1.0.1
+# Stand:     2026-11-28 13:35:25
 # Autor:     Florian Kümmerle (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -33,11 +33,10 @@ PAUSE           t/pause         b/pause         t/ulanzi/button/pause
 REPEAT          t/repeat        b/repeat        t/ulanzi/button/repeat
 
 # ------------------------------------------------------------------------------
-# 2. Timeline-Scrubbing, Jog & Navigation (Rotary / Relative Multiplier)
+# 2. Timeline-Scrubbing & Navigation (Rotary / Relative Multiplier)
 # r = Rotary Relative Message (akzeptiert positive/negative Float-Werte für Speed/Step)
 # ------------------------------------------------------------------------------
-SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub
-JOG             r/jog           r/ulanzi/dial/jog
+SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub     r/ulanzi/dial/jog       r/jog
 
 # ------------------------------------------------------------------------------
 # 3. Zoom-Steuerung (Horizontal & Vertikal)

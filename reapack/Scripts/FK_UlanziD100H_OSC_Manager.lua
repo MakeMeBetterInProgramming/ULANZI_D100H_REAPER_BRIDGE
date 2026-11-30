@@ -1,15 +1,15 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.0.0
--- Stand:     2026-11-28 13:05:28
+-- Version:   1.0.1
+-- Stand:     2026-11-28 13:35:25
 -- Autor:     Florian Kümmerle (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
 -- @author Florian Kümmerle (FK)
--- @version 1.0.0
--- @changelog Initial release: GUI configuration, OSC generator, Ulanzi Studio export
+-- @version 1.0.1
+-- @changelog Fix: Remove invalid JOG token and consolidate into standard SCRUB patterns
 -- @about
 --   # Ulanzi D100H OSC Manager
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
@@ -468,9 +468,8 @@ RECORD          t/record        b/record        t/ulanzi/button/record
 PAUSE           t/pause         b/pause         t/ulanzi/button/pause
 REPEAT          t/repeat        b/repeat        t/ulanzi/button/repeat
 
-# Timeline-Scrubbing, Jog & Navigation (Rotary mit Beschleunigung)
-SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub
-JOG             r/jog           r/ulanzi/dial/jog
+# Timeline-Scrubbing & Navigation (Rotary mit Beschleunigung)
+SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub     r/ulanzi/dial/jog       r/jog
 
 # Zoom-Steuerung (Horizontal & Vertikal)
 ZOOM_X-         r/zoom/x        b/zoom/x/-      r/ulanzi/dial/zoom_x
