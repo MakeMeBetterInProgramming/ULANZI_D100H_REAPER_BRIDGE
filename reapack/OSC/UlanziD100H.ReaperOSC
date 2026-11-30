@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: reapack/OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.0.5
-# Stand:     2026-11-28 15:51:20
+# Version:   1.1.0
+# Stand:     2026-11-28 16:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -67,6 +67,6 @@ TRACK_REC_ARM   t/track/recarm  b/track/recarm
 # 6. Universelle REAPER Action-Trigger
 # t/action/@     = Trigger über Action-ID in der OSC-Adresse (z. B. /action/40001 oder /action/_SWS_...)
 # s/action/str   = String-ID als Payload (z. B. /action/str "_SWS_ABOUT")
-# t/ulanzi/...   = Spezifische Controller-Adressen für Tasten und Actions
+# t/ulanzi/...   = Spezifische Controller-Adressen für Tasten (Single / Double / Triple Press)
 # ------------------------------------------------------------------------------
-ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi/button/@
+ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi/button/@       t/ulanzi/button/@/single        t/ulanzi/button/@/double        t/ulanzi/button/@/triple

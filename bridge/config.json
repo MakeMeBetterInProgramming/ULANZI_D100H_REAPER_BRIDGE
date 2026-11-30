@@ -45,6 +45,7 @@
       "type": "button",
       "osc_address": "/action/40297",
       "osc_arg": 1.0,
+      "reaper_action": 40297,
       "desc": "Drehregler Klick: Unselect all tracks/items/envelope points"
     },
     "dial_shift_left": {
@@ -67,54 +68,173 @@
       "reaper_action_fast": 1012,
       "desc": "Drehregler gedrückt + rechts: Horizontal Zoom in"
     },
-    "button_1": {
+    "button_1_single": {
       "hotkey": "ctrl+alt+shift+f18",
       "type": "button",
-      "osc_address": "/action/1007",
+      "osc_address": "/ulanzi/button/1/single",
       "osc_arg": 1.0,
-      "desc": "Taste 1: Transport: Play"
+      "reaper_action": 1007,
+      "desc": "Taste 1 (Single): Transport: Play"
     },
-    "button_2": {
+    "button_2_single": {
       "hotkey": "ctrl+alt+shift+f19",
       "type": "button",
-      "osc_address": "/action/1016",
+      "osc_address": "/ulanzi/button/2/single",
       "osc_arg": 1.0,
-      "desc": "Taste 2: Transport: Stop"
+      "reaper_action": 1016,
+      "desc": "Taste 2 (Single): Transport: Stop"
     },
-    "button_3": {
+    "button_3_single": {
       "hotkey": "ctrl+alt+shift+f20",
       "type": "button",
-      "osc_address": "/action/1013",
+      "osc_address": "/ulanzi/button/3/single",
       "osc_arg": 1.0,
-      "desc": "Taste 3: Transport: Record"
+      "reaper_action": 1013,
+      "desc": "Taste 3 (Single): Transport: Record"
     },
-    "button_4": {
+    "button_4_single": {
       "hotkey": "ctrl+alt+shift+f21",
       "type": "button",
-      "osc_address": "/action/40364",
+      "osc_address": "/ulanzi/button/4/single",
       "osc_arg": 1.0,
-      "desc": "Taste 4: Options: Toggle metronome"
+      "reaper_action": 40364,
+      "desc": "Taste 4 (Single): Options: Toggle metronome"
     },
-    "button_5": {
+    "button_5_single": {
       "hotkey": "ctrl+alt+shift+f22",
       "type": "button",
-      "osc_address": "/action/40757",
+      "osc_address": "/ulanzi/button/5/single",
       "osc_arg": 1.0,
-      "desc": "Taste 5: Item: Split items at edit cursor"
+      "reaper_action": 40757,
+      "desc": "Taste 5 (Single): Item: Split items at edit cursor"
     },
-    "button_6": {
+    "button_6_single": {
       "hotkey": "ctrl+alt+shift+f23",
       "type": "button",
-      "osc_address": "/action/40029",
+      "osc_address": "/ulanzi/button/6/single",
       "osc_arg": 1.0,
-      "desc": "Taste 6: Edit: Undo"
+      "reaper_action": 40029,
+      "desc": "Taste 6 (Single): Edit: Undo"
     },
-    "button_7": {
+    "button_7_single": {
       "hotkey": "ctrl+alt+shift+f24",
       "type": "button",
-      "osc_address": "/action/40030",
+      "osc_address": "/ulanzi/button/7/single",
       "osc_arg": 1.0,
-      "desc": "Taste 7: Edit: Redo"
+      "reaper_action": 40030,
+      "desc": "Taste 7 (Single): Edit: Redo"
+    },
+    "button_1_double": {
+      "hotkey": "ctrl+shift+win+f13",
+      "type": "button",
+      "osc_address": "/ulanzi/button/1/double",
+      "osc_arg": 1.0,
+      "reaper_action": 40042,
+      "desc": "Taste 1 (Double): Transport: Go to start of project"
+    },
+    "button_2_double": {
+      "hotkey": "ctrl+shift+win+f14",
+      "type": "button",
+      "osc_address": "/ulanzi/button/2/double",
+      "osc_arg": 1.0,
+      "reaper_action": 40043,
+      "desc": "Taste 2 (Double): Transport: Go to end of project"
+    },
+    "button_3_double": {
+      "hotkey": "ctrl+shift+win+f15",
+      "type": "button",
+      "osc_address": "/ulanzi/button/3/double",
+      "osc_arg": 1.0,
+      "reaper_action": 1068,
+      "desc": "Taste 3 (Double): Options: Toggle repeat (loop)"
+    },
+    "button_4_double": {
+      "hotkey": "ctrl+shift+win+f16",
+      "type": "button",
+      "osc_address": "/ulanzi/button/4/double",
+      "osc_arg": 1.0,
+      "reaper_action": 40157,
+      "desc": "Taste 4 (Double): Markers: Insert marker at current position"
+    },
+    "button_5_double": {
+      "hotkey": "ctrl+shift+win+f17",
+      "type": "button",
+      "osc_address": "/ulanzi/button/5/double",
+      "osc_arg": 1.0,
+      "reaper_action": 40612,
+      "desc": "Taste 5 (Double): Item: Set item start to edit cursor (trim left)"
+    },
+    "button_6_double": {
+      "hotkey": "ctrl+shift+win+f18",
+      "type": "button",
+      "osc_address": "/ulanzi/button/6/double",
+      "osc_arg": 1.0,
+      "reaper_action": 40286,
+      "desc": "Taste 6 (Double): Track: Go to previous track"
+    },
+    "button_7_double": {
+      "hotkey": "ctrl+shift+win+f19",
+      "type": "button",
+      "osc_address": "/ulanzi/button/7/double",
+      "osc_arg": 1.0,
+      "reaper_action": 40285,
+      "desc": "Taste 7 (Double): Track: Go to next track"
+    },
+    "button_1_triple": {
+      "hotkey": "alt+shift+win+f13",
+      "type": "button",
+      "osc_address": "/ulanzi/button/1/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 6,
+      "desc": "Taste 1 (Triple): Track: Toggle mute for selected tracks"
+    },
+    "button_2_triple": {
+      "hotkey": "alt+shift+win+f14",
+      "type": "button",
+      "osc_address": "/ulanzi/button/2/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 7,
+      "desc": "Taste 2 (Triple): Track: Toggle solo for selected tracks"
+    },
+    "button_3_triple": {
+      "hotkey": "alt+shift+win+f15",
+      "type": "button",
+      "osc_address": "/ulanzi/button/3/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 9,
+      "desc": "Taste 3 (Triple): Track: Toggle record arm for selected tracks"
+    },
+    "button_4_triple": {
+      "hotkey": "alt+shift+win+f16",
+      "type": "button",
+      "osc_address": "/ulanzi/button/4/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 40293,
+      "desc": "Taste 4 (Triple): Track: View FX chain for current/last touched track"
+    },
+    "button_5_triple": {
+      "hotkey": "alt+shift+win+f17",
+      "type": "button",
+      "osc_address": "/ulanzi/button/5/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 40006,
+      "desc": "Taste 5 (Triple): Item: Remove items"
+    },
+    "button_6_triple": {
+      "hotkey": "alt+shift+win+f18",
+      "type": "button",
+      "osc_address": "/ulanzi/button/6/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 1011,
+      "desc": "Taste 6 (Triple): View: Zoom out horizontal"
+    },
+    "button_7_triple": {
+      "hotkey": "alt+shift+win+f19",
+      "type": "button",
+      "osc_address": "/ulanzi/button/7/triple",
+      "osc_arg": 1.0,
+      "reaper_action": 1012,
+      "desc": "Taste 7 (Triple): View: Zoom in horizontal"
     }
   }
 }

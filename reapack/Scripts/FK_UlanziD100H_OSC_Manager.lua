@@ -1,26 +1,27 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.0.5
--- Stand:     2026-11-28 15:51:20
+-- Version:   1.1.0
+-- Stand:     2026-11-28 16:15:00
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
 -- @author Frank Kuempel (FK)
--- @version 1.0.5
--- @changelog v1.0.5: Automatischer Start & Stopp der Python-OSC-Bridge mit REAPER (Autostart in __startup.lua, Live-Status, Prozess-Steuerung)
+-- @version 1.1.0
+-- @changelog v1.1.0: 3-fach-Tastenbelegung (Single/Double/Triple Press für alle 7 Tasten = 21 Befehle + 5 Dial-Aktionen) & Ulanzi-Studio-Profil-Generator
 -- @about
 --   # Ulanzi D100H OSC Manager
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
 --   Ulanzi D100H Hardware-Controllers (Drehregler mit Push + 7 Tasten) in REAPER.
 --   
 --   ### Hauptmerkmale:
---   - Visuelle Zuweisung aller 12 Eingänge (Dial Left/Right, Dial Press, Shift+Dial, Button 1-7)
+--   - Visuelle Zuweisung aller 26 Eingänge (Dial Left/Right/Press/Shift + 7 Tasten in Single, Double & Triple Press)
+--   - 3-fach-Belegung für alle 7 Hardware-Tasten (Single Press, Double Press, Triple Press)
 --   - Unterstützung für native REAPER-Befehle, SWS-Actions und Custom Scripts
 --   - Drehregler-Modi: Timeline-Scrubbing, Horizontal/Vertikal-Zoom, Track-Volume/Pan oder Custom Actions
 --   - 1-Klick-Installation der passenden `.ReaperOSC`-Patterndatei im REAPER OSC-Verzeichnis
---   - 1-Klick-Export der Tastaturbelegungstabelle für Ulanzi Studio (Ctrl+Alt+Shift+F13 bis F24)
+--   - 1-Klick-Export der Tastaturbelegungstabelle für Ulanzi Studio (26 Hotkeys)
 --   - Synchronisation mit der Python HID-zu-OSC Bridge (`config.json`)
 --   - Automatischer Start & Stopp der Python-OSC-Bridge via REAPER __startup.lua & Lifecycle-Skript
 --   - Vordefinierte Presets für Transport, Navigation, Mixing und Audio-Editing
@@ -299,45 +300,129 @@ local DEFAULT_CONFIG = {
     action_right_fast = 1012
   },
   buttons = {
-    { id = "button_1", key = "F18", action = 1007, desc = "Transport: Play", osc = "/action/1007" },
-    { id = "button_2", key = "F19", action = 1016, desc = "Transport: Stop", osc = "/action/1016" },
-    { id = "button_3", key = "F20", action = 1013, desc = "Transport: Record", osc = "/action/1013" },
-    { id = "button_4", key = "F21", action = 40364, desc = "Options: Toggle metronome", osc = "/action/40364" },
-    { id = "button_5", key = "F22", action = 40757, desc = "Item: Split items at edit cursor", osc = "/action/40757" },
-    { id = "button_6", key = "F23", action = 40029, desc = "Edit: Undo", osc = "/action/40029" },
-    { id = "button_7", key = "F24", action = 40030, desc = "Edit: Redo", osc = "/action/40030" }
+    [1] = {
+      single = { action = 1007, desc = "Transport: Play" },
+      double = { action = 40042, desc = "Transport: Go to start of project" },
+      triple = { action = 6, desc = "Track: Toggle mute for selected tracks" }
+    },
+    [2] = {
+      single = { action = 1016, desc = "Transport: Stop" },
+      double = { action = 40043, desc = "Transport: Go to end of project" },
+      triple = { action = 7, desc = "Track: Toggle solo for selected tracks" }
+    },
+    [3] = {
+      single = { action = 1013, desc = "Transport: Record" },
+      double = { action = 1068, desc = "Options: Toggle repeat (loop)" },
+      triple = { action = 9, desc = "Track: Toggle record arm for selected tracks" }
+    },
+    [4] = {
+      single = { action = 40364, desc = "Options: Toggle metronome" },
+      double = { action = 40157, desc = "Markers: Insert marker at current position" },
+      triple = { action = 40293, desc = "Track: View FX chain for current/last touched track" }
+    },
+    [5] = {
+      single = { action = 40757, desc = "Item: Split items at edit cursor" },
+      double = { action = 40612, desc = "Item: Set item start to edit cursor (trim left)" },
+      triple = { action = 40006, desc = "Item: Remove items" }
+    },
+    [6] = {
+      single = { action = 40029, desc = "Edit: Undo" },
+      double = { action = 40286, desc = "Track: Go to previous track" },
+      triple = { action = 1011, desc = "View: Zoom out horizontal" }
+    },
+    [7] = {
+      single = { action = 40030, desc = "Edit: Redo" },
+      double = { action = 40285, desc = "Track: Go to next track" },
+      triple = { action = 1012, desc = "View: Zoom in horizontal" }
+    }
   }
 }
 
 local PRESETS = {
   {
-    name = "Preset 1: Standard Transport & Timeline Scrub",
+    name = "Preset 1: Standard Transport, Navigation & Mixing",
     dial_mode = 0,
     shift_mode = 1,
     dial_press = 40297,
     buttons = {
-      { action = 1007, desc = "Transport: Play" },
-      { action = 1016, desc = "Transport: Stop" },
-      { action = 1013, desc = "Transport: Record" },
-      { action = 40364, desc = "Options: Toggle metronome" },
-      { action = 40757, desc = "Item: Split items at edit cursor" },
-      { action = 40029, desc = "Edit: Undo" },
-      { action = 40030, desc = "Edit: Redo" }
+      {
+        single = { action = 1007, desc = "Transport: Play" },
+        double = { action = 40042, desc = "Transport: Go to start of project" },
+        triple = { action = 6, desc = "Track: Toggle mute for selected tracks" }
+      },
+      {
+        single = { action = 1016, desc = "Transport: Stop" },
+        double = { action = 40043, desc = "Transport: Go to end of project" },
+        triple = { action = 7, desc = "Track: Toggle solo for selected tracks" }
+      },
+      {
+        single = { action = 1013, desc = "Transport: Record" },
+        double = { action = 1068, desc = "Options: Toggle repeat (loop)" },
+        triple = { action = 9, desc = "Track: Toggle record arm for selected tracks" }
+      },
+      {
+        single = { action = 40364, desc = "Options: Toggle metronome" },
+        double = { action = 40157, desc = "Markers: Insert marker at current position" },
+        triple = { action = 40293, desc = "Track: View FX chain for current/last touched track" }
+      },
+      {
+        single = { action = 40757, desc = "Item: Split items at edit cursor" },
+        double = { action = 40612, desc = "Item: Set item start to edit cursor (trim left)" },
+        triple = { action = 40006, desc = "Item: Remove items" }
+      },
+      {
+        single = { action = 40029, desc = "Edit: Undo" },
+        double = { action = 40286, desc = "Track: Go to previous track" },
+        triple = { action = 1011, desc = "View: Zoom out horizontal" }
+      },
+      {
+        single = { action = 40030, desc = "Edit: Redo" },
+        double = { action = 40285, desc = "Track: Go to next track" },
+        triple = { action = 1012, desc = "View: Zoom in horizontal" }
+      }
     }
   },
   {
-    name = "Preset 2: Navigation & Zooming",
+    name = "Preset 2: Navigation, Markers & Timeline",
     dial_mode = 1, -- Zoom X
     shift_mode = 2, -- Zoom Y
     dial_press = 40031, -- Zoom time selection
     buttons = {
-      { action = 40042, desc = "Go to start of project" },
-      { action = 40043, desc = "Go to end of project" },
-      { action = 40172, desc = "Markers: Go to previous marker/project start" },
-      { action = 40173, desc = "Markers: Go to next marker/project end" },
-      { action = 40157, desc = "Insert marker at current position" },
-      { action = 40029, desc = "Edit: Undo" },
-      { action = 40030, desc = "Edit: Redo" }
+      {
+        single = { action = 40042, desc = "Transport: Go to start of project" },
+        double = { action = 40172, desc = "Markers: Go to previous marker" },
+        triple = { action = 40035, desc = "Item: Select all items in current time selection" }
+      },
+      {
+        single = { action = 40043, desc = "Transport: Go to end of project" },
+        double = { action = 40173, desc = "Markers: Go to next marker" },
+        triple = { action = 40020, desc = "Time Selection: Remove time selection" }
+      },
+      {
+        single = { action = 40157, desc = "Markers: Insert marker at current position" },
+        double = { action = 40171, desc = "Markers: Insert and name marker at current position" },
+        triple = { action = 40618, desc = "Markers: Delete marker near cursor" }
+      },
+      {
+        single = { action = 1068, desc = "Options: Toggle repeat (loop)" },
+        double = { action = 40222, desc = "View: Toggle show master track" },
+        triple = { action = 40285, desc = "Track: Go to next track" }
+      },
+      {
+        single = { action = 40757, desc = "Item: Split at edit cursor" },
+        double = { action = 40612, desc = "Item: Set item start to edit cursor (trim left)" },
+        triple = { action = 40613, desc = "Item: Set item end to edit cursor (trim right)" }
+      },
+      {
+        single = { action = 40029, desc = "Edit: Undo" },
+        double = { action = 1011, desc = "View: Zoom out horizontal" },
+        triple = { action = 40111, desc = "View: Zoom out vertical" }
+      },
+      {
+        single = { action = 40030, desc = "Edit: Redo" },
+        double = { action = 1012, desc = "View: Zoom in horizontal" },
+        triple = { action = 40112, desc = "View: Zoom in vertical" }
+      }
     }
   },
   {
@@ -346,13 +431,41 @@ local PRESETS = {
     shift_mode = 4, -- Track Pan
     dial_press = 6, -- Track: Toggle mute for selected tracks
     buttons = {
-      { action = 7, desc = "Track: Toggle solo for selected tracks" },
-      { action = 9, desc = "Track: Toggle record arm for selected tracks" },
-      { action = 40285, desc = "Track: Go to next track" },
-      { action = 40286, desc = "Track: Go to previous track" },
-      { action = 40293, desc = "Track: View FX chain for current/last touched track" },
-      { action = 40029, desc = "Edit: Undo" },
-      { action = 40030, desc = "Edit: Redo" }
+      {
+        single = { action = 6, desc = "Track: Toggle mute for selected tracks" },
+        double = { action = 40730, desc = "Track: Unmute all tracks" },
+        triple = { action = 40731, desc = "Track: Unsolo all tracks" }
+      },
+      {
+        single = { action = 7, desc = "Track: Toggle solo for selected tracks" },
+        double = { action = 40281, desc = "Track: Toggle mute for master track" },
+        triple = { action = 40280, desc = "Track: Toggle solo for master track" }
+      },
+      {
+        single = { action = 9, desc = "Track: Toggle record arm for selected tracks" },
+        double = { action = 40490, desc = "Track: Unarm all tracks for recording" },
+        triple = { action = 40740, desc = "Track: Toggle automatic record-arm when track selected" }
+      },
+      {
+        single = { action = 40293, desc = "Track: View FX chain for current/last touched track" },
+        double = { action = 8, desc = "Track: Toggle FX bypass for selected tracks" },
+        triple = { action = 40271, desc = "View: Show FX browser window" }
+      },
+      {
+        single = { action = 40286, desc = "Track: Go to previous track" },
+        double = { action = 40001, desc = "Track: Insert new track at end of track list" },
+        triple = { action = 40005, desc = "Track: Remove selected tracks" }
+      },
+      {
+        single = { action = 40285, desc = "Track: Go to next track" },
+        double = { action = 40062, desc = "Track: Duplicate tracks" },
+        triple = { action = 40029, desc = "Edit: Undo" }
+      },
+      {
+        single = { action = 40029, desc = "Edit: Undo" },
+        double = { action = 40030, desc = "Edit: Redo" },
+        triple = { action = 40026, desc = "File: Save project" }
+      }
     }
   },
   {
@@ -361,13 +474,41 @@ local PRESETS = {
     shift_mode = 1, -- Zoom X
     dial_press = 40757, -- Split at edit cursor
     buttons = {
-      { action = 40035, desc = "Item: Select all items in current time selection" },
-      { action = 40153, desc = "Item: Open in built-in MIDI editor" },
-      { action = 40006, desc = "Item: Remove items" },
-      { action = 40612, desc = "Item: Set item start to edit cursor (trim left)" },
-      { action = 40613, desc = "Item: Set item end to edit cursor (trim right)" },
-      { action = 40029, desc = "Edit: Undo" },
-      { action = 40030, desc = "Edit: Redo" }
+      {
+        single = { action = 40757, desc = "Item: Split items at edit cursor" },
+        double = { action = 40061, desc = "Item: Split items at time selection" },
+        triple = { action = 40153, desc = "Item: Open in built-in MIDI editor" }
+      },
+      {
+        single = { action = 40612, desc = "Item: Set item start to edit cursor (trim left)" },
+        double = { action = 40613, desc = "Item: Set item end to edit cursor (trim right)" },
+        triple = { action = 40131, desc = "Item: Take volume normal (0dB)" }
+      },
+      {
+        single = { action = 40006, desc = "Item: Remove items" },
+        double = { action = 40698, desc = "Item: Group items" },
+        triple = { action = 40699, desc = "Item: Ungroup items" }
+      },
+      {
+        single = { action = 40035, desc = "Item: Select all items in current time selection" },
+        double = { action = 40297, desc = "Unselect all tracks/items/envelope points" },
+        triple = { action = 41110, desc = "Item: Select previous item" }
+      },
+      {
+        single = { action = 40362, desc = "Item: Glue items" },
+        double = { action = 40289, desc = "Item: Un-glue items" },
+        triple = { action = 41111, desc = "Item: Select next item" }
+      },
+      {
+        single = { action = 40029, desc = "Edit: Undo" },
+        double = { action = 40111, desc = "View: Zoom out vertical" },
+        triple = { action = 1011, desc = "View: Zoom out horizontal" }
+      },
+      {
+        single = { action = 40030, desc = "Edit: Redo" },
+        double = { action = 40112, desc = "View: Zoom in vertical" },
+        triple = { action = 1012, desc = "View: Zoom in horizontal" }
+      }
     }
   }
 }
@@ -410,6 +551,18 @@ local function load_configuration()
   if ext and ext ~= "" then
     local parsed = JSON.parse(ext)
     if parsed and parsed.buttons then
+      -- Migration check: falls altes Format ohne .single
+      for i = 1, 7 do
+        if parsed.buttons[i] and not parsed.buttons[i].single then
+          local old_act = parsed.buttons[i].action or 1007
+          local old_desc = parsed.buttons[i].desc or ""
+          parsed.buttons[i] = {
+            single = { action = old_act, desc = old_desc },
+            double = deep_copy(DEFAULT_CONFIG.buttons[i].double),
+            triple = deep_copy(DEFAULT_CONFIG.buttons[i].triple)
+          }
+        end
+      end
       state.config = parsed
       return
     end
@@ -454,7 +607,7 @@ local function install_osc_pattern_file()
   local content = [[# ==============================================================================
 # Dateipfad: OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.0.5
+# Version:   1.1.0
 # Generiert: ]] .. os.date("%Y-%m-%d %H:%M:%S") .. [[
 # ==============================================================================
 
@@ -492,7 +645,7 @@ TRACK_SOLO      t/track/solo    b/track/solo
 TRACK_REC_ARM   t/track/recarm  b/track/recarm
 
 # Universelle REAPER Action-Trigger
-ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi/button/@
+ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi/button/@       t/ulanzi/button/@/single        t/ulanzi/button/@/double        t/ulanzi/button/@/triple
 ]]
 
   f:write(content)
@@ -718,7 +871,7 @@ end
 local function generate_ulanzi_studio_table_text()
   local lines = {}
   table.insert(lines, "================================================================================")
-  table.insert(lines, " ULANZI STUDIO HOTKEY-MAPPING FÜR ULANZI D100H (REAPER OSC BRIDGE)")
+  table.insert(lines, " ULANZI STUDIO HOTKEY-MAPPING FÜR ULANZI D100H (26 EINGÄNGE / REAPER OSC BRIDGE)")
   table.insert(lines, "================================================================================")
   table.insert(lines, string.format("%-26s | %-24s | %s", "D100H Hardware-Eingang", "Tastatur-Shortcut", "REAPER Funktion / OSC"))
   table.insert(lines, string.rep("-", 80))
@@ -726,21 +879,45 @@ local function generate_ulanzi_studio_table_text()
   local dial_mode_name = DIAL_MODES[(state.config.dial.mode_idx or 0) + 1]
   local shift_mode_name = DIAL_MODES[(state.config.dial_shift.mode_idx or 1) + 1]
   
+  -- 1. Dial (5 Aktionen)
+  table.insert(lines, "[1. DREHREGLER / ROTARY DIAL (5 AKTIONEN)]")
   table.insert(lines, string.format("%-26s | %-24s | %s", "Dial Left (Drehen links)", "Ctrl+Alt+Shift+F13", dial_mode_name .. " [-]"))
   table.insert(lines, string.format("%-26s | %-24s | %s", "Dial Right (Drehen rechts)", "Ctrl+Alt+Shift+F14", dial_mode_name .. " [+]"))
   table.insert(lines, string.format("%-26s | %-24s | %s", "Dial Press (Klick)", "Ctrl+Alt+Shift+F15", resolve_action_name(state.config.dial.press_action)))
   table.insert(lines, string.format("%-26s | %-24s | %s", "Dial Press + Rotate Left", "Ctrl+Alt+Shift+F16", shift_mode_name .. " [-]"))
   table.insert(lines, string.format("%-26s | %-24s | %s", "Dial Press + Rotate Right", "Ctrl+Alt+Shift+F17", shift_mode_name .. " [+]"))
+  table.insert(lines, string.rep("-", 80))
   
+  -- 2. Single Press (7 Aktionen)
+  table.insert(lines, "[2. TASTEN 1-7: SINGLE PRESS / 1x KLICK (7 AKTIONEN)]")
   for i = 1, 7 do
-    local btn = state.config.buttons[i]
-    local name = btn and resolve_action_name(btn.action) or "(Nicht zugewiesen)"
-    table.insert(lines, string.format("%-26s | %-24s | %s", "Button " .. i, "Ctrl+Alt+Shift+F" .. (17 + i), name))
+    local s = state.config.buttons[i] and state.config.buttons[i].single
+    local name = s and resolve_action_name(s.action) or "(Nicht zugewiesen)"
+    table.insert(lines, string.format("%-26s | %-24s | %s", "Button " .. i .. " (Single)", "Ctrl+Alt+Shift+F" .. (17 + i), name))
   end
+  table.insert(lines, string.rep("-", 80))
+
+  -- 3. Double Press (7 Aktionen)
+  table.insert(lines, "[3. TASTEN 1-7: DOUBLE PRESS / 2x KLICK (7 AKTIONEN)]")
+  for i = 1, 7 do
+    local d = state.config.buttons[i] and state.config.buttons[i].double
+    local name = d and resolve_action_name(d.action) or "(Nicht zugewiesen)"
+    table.insert(lines, string.format("%-26s | %-24s | %s", "Button " .. i .. " (Double)", "Ctrl+Shift+Win+F" .. (12 + i), name))
+  end
+  table.insert(lines, string.rep("-", 80))
+
+  -- 4. Triple Press (7 Aktionen)
+  table.insert(lines, "[4. TASTEN 1-7: TRIPLE PRESS / 3x KLICK (7 AKTIONEN)]")
+  for i = 1, 7 do
+    local t = state.config.buttons[i] and state.config.buttons[i].triple
+    local name = t and resolve_action_name(t.action) or "(Nicht zugewiesen)"
+    table.insert(lines, string.format("%-26s | %-24s | %s", "Button " .. i .. " (Triple)", "Alt+Shift+Win+F" .. (12 + i), name))
+  end
+
   table.insert(lines, string.rep("=", 80))
   table.insert(lines, "\nHinweis für Ulanzi Studio:")
-  table.insert(lines, "1. Wähle im Ulanzi Studio für jede Taste den Typ 'Hotkey' / 'Shortcut'.")
-  table.insert(lines, "2. Drücke Strg + Alt + Umschalt + die jeweilige Taste F13 bis F24.")
+  table.insert(lines, "1. Wähle im Ulanzi Studio für jede Taste den Trigger-Typ (Single, Double, Triple).")
+  table.insert(lines, "2. Hinterlege für jeden Trigger den oben gelisteten Tastatur-Shortcut.")
   table.insert(lines, "3. Starte die Python Bridge im Hintergrund (start_bridge_windows.bat).")
   return table.concat(lines, "\n")
 end
@@ -748,7 +925,6 @@ end
 -- Erzeuge Brücken-JSON für config.json
 local function build_bridge_json_table()
   local cfg = deep_copy(state.config)
-  -- Erstelle vollständiges mapping-Dictionary für bridge.py
   local mappings = {}
   
   -- Dial Left / Right
@@ -779,6 +955,7 @@ local function build_bridge_json_table()
     type = "button",
     osc_address = "/action/" .. tostring(cfg.dial.press_action or 40297),
     osc_arg = 1.0,
+    reaper_action = cfg.dial.press_action or 40297,
     desc = resolve_action_name(cfg.dial.press_action)
   }
 
@@ -804,15 +981,37 @@ local function build_bridge_json_table()
     mappings["dial_shift_right"] = { hotkey = "ctrl+alt+shift+f17", type = "rotary", mode = "action", reaper_action_slow = cfg.dial_shift.action_right_slow, reaper_action_fast = cfg.dial_shift.action_right_fast }
   end
 
-  -- Buttons 1 bis 7
+  -- Buttons 1 bis 7 (Single, Double, Triple = 21 Tasten-Eingänge)
   for i = 1, 7 do
-    local btn = cfg.buttons[i]
-    mappings["button_" .. i] = {
+    local b = cfg.buttons[i]
+    local s_act = b.single and b.single.action or 1007
+    mappings["button_" .. i .. "_single"] = {
       hotkey = "ctrl+alt+shift+f" .. (17 + i),
       type = "button",
-      osc_address = "/action/" .. tostring(btn.action or 1007),
+      osc_address = "/ulanzi/button/" .. i .. "/single",
       osc_arg = 1.0,
-      desc = resolve_action_name(btn.action)
+      reaper_action = s_act,
+      desc = "Taste " .. i .. " (Single): " .. resolve_action_name(s_act)
+    }
+
+    local d_act = b.double and b.double.action or 40042
+    mappings["button_" .. i .. "_double"] = {
+      hotkey = "ctrl+shift+win+f" .. (12 + i),
+      type = "button",
+      osc_address = "/ulanzi/button/" .. i .. "/double",
+      osc_arg = 1.0,
+      reaper_action = d_act,
+      desc = "Taste " .. i .. " (Double): " .. resolve_action_name(d_act)
+    }
+
+    local t_act = b.triple and b.triple.action or 6
+    mappings["button_" .. i .. "_triple"] = {
+      hotkey = "alt+shift+win+f" .. (12 + i),
+      type = "button",
+      osc_address = "/ulanzi/button/" .. i .. "/triple",
+      osc_arg = 1.0,
+      reaper_action = t_act,
+      desc = "Taste " .. i .. " (Triple): " .. resolve_action_name(t_act)
     }
   end
 
@@ -842,8 +1041,21 @@ local function apply_preset(idx)
   state.config.dial.press_action = preset.dial_press
   for i = 1, 7 do
     if preset.buttons[i] then
-      state.config.buttons[i].action = preset.buttons[i].action
-      state.config.buttons[i].desc = preset.buttons[i].desc
+      if preset.buttons[i].single then
+        state.config.buttons[i].single.action = preset.buttons[i].single.action
+        state.config.buttons[i].single.desc = preset.buttons[i].single.desc
+      elseif preset.buttons[i].action then
+        state.config.buttons[i].single.action = preset.buttons[i].action
+        state.config.buttons[i].single.desc = preset.buttons[i].desc
+      end
+      if preset.buttons[i].double then
+        state.config.buttons[i].double.action = preset.buttons[i].double.action
+        state.config.buttons[i].double.desc = preset.buttons[i].double.desc
+      end
+      if preset.buttons[i].triple then
+        state.config.buttons[i].triple.action = preset.buttons[i].triple.action
+        state.config.buttons[i].triple.desc = preset.buttons[i].triple.desc
+      end
     end
   end
   save_configuration()
@@ -853,7 +1065,7 @@ end
 
 local function loop()
   reaper.ImGui_SetNextWindowSize(ctx, 760, 640, reaper.ImGui_Cond_FirstUseEver())
-  local visible, open = reaper.ImGui_Begin(ctx, "Ulanzi D100H OSC Manager v1.0.5", true)
+  local visible, open = reaper.ImGui_Begin(ctx, "Ulanzi D100H OSC Manager v1.1.0", true)
   
   if visible then
     -- Header & Status
@@ -915,53 +1127,74 @@ local function loop()
         reaper.ImGui_Separator(ctx)
         reaper.ImGui_Spacing(ctx)
 
-        -- 2. Tasten-Sektion (Button 1 bis 7)
-        reaper.ImGui_TextColored(ctx, 0x00FFCCFF, "[Hardware-Tasten 1 bis 7]")
+        -- 2. Tasten-Sektion (Button 1 bis 7: Single, Double, Triple Press)
+        reaper.ImGui_TextColored(ctx, 0x00FFCCFF, "[Hardware-Tasten 1 bis 7 (Single / Double / Triple Press = 21 Aktionen)]")
         
-        if reaper.ImGui_BeginTable(ctx, "ButtonsTable", 5, reaper.ImGui_TableFlags_Borders() | reaper.ImGui_TableFlags_RowBg()) then
-          reaper.ImGui_TableSetupColumn(ctx, "Taste", reaper.ImGui_TableColumnFlags_WidthFixed(), 70)
-          reaper.ImGui_TableSetupColumn(ctx, "Ulanzi Hotkey", reaper.ImGui_TableColumnFlags_WidthFixed(), 150)
-          reaper.ImGui_TableSetupColumn(ctx, "Command-ID", reaper.ImGui_TableColumnFlags_WidthFixed(), 120)
-          reaper.ImGui_TableSetupColumn(ctx, "Aktions-Bezeichnung", reaper.ImGui_TableColumnFlags_WidthStretch())
-          reaper.ImGui_TableSetupColumn(ctx, "Test", reaper.ImGui_TableColumnFlags_WidthFixed(), 50)
-          reaper.ImGui_TableHeadersRow(ctx)
+        if reaper.ImGui_BeginTabBar(ctx, "ButtonPressSubTabs") then
+          local press_modes = {
+            { key = "single", name = "Single Press (1x Klick)", prefix = "Ctrl+Alt+Shift+F", offset = 17, id_base = 100 },
+            { key = "double", name = "Double Press (2x Klick)", prefix = "Ctrl+Shift+Win+F", offset = 12, id_base = 200 },
+            { key = "triple", name = "Triple Press (3x Klick)", prefix = "Alt+Shift+Win+F", offset = 12, id_base = 300 }
+          }
 
-          for i = 1, 7 do
-            local btn = state.config.buttons[i]
-            reaper.ImGui_TableNextRow(ctx)
-            
-            reaper.ImGui_TableSetColumnIndex(ctx, 0)
-            reaper.ImGui_Text(ctx, "Taste " .. i)
+          for _, pm in ipairs(press_modes) do
+            if reaper.ImGui_BeginTabItem(ctx, pm.name) then
+              reaper.ImGui_Spacing(ctx)
+              local t_flags = reaper.ImGui_TableFlags_Borders() | reaper.ImGui_TableFlags_RowBg()
+              if reaper.ImGui_BeginTable(ctx, "ButtonsTable_" .. pm.key, 5, t_flags) then
+                reaper.ImGui_TableSetupColumn(ctx, "Taste", reaper.ImGui_TableColumnFlags_WidthFixed(), 70)
+                reaper.ImGui_TableSetupColumn(ctx, "Hardware Shortcut", reaper.ImGui_TableColumnFlags_WidthFixed(), 155)
+                reaper.ImGui_TableSetupColumn(ctx, "Command-ID", reaper.ImGui_TableColumnFlags_WidthFixed(), 120)
+                reaper.ImGui_TableSetupColumn(ctx, "Aktions-Bezeichnung", reaper.ImGui_TableColumnFlags_WidthStretch())
+                reaper.ImGui_TableSetupColumn(ctx, "Test", reaper.ImGui_TableColumnFlags_WidthFixed(), 50)
+                reaper.ImGui_TableHeadersRow(ctx)
 
-            reaper.ImGui_TableSetColumnIndex(ctx, 1)
-            reaper.ImGui_TextColored(ctx, 0xFFAA00FF, "Ctrl+Alt+Shift+F" .. (17 + i))
+                for i = 1, 7 do
+                  local btn_entry = state.config.buttons[i] and state.config.buttons[i][pm.key]
+                  if not btn_entry then
+                    state.config.buttons[i][pm.key] = { action = 1007, desc = "" }
+                    btn_entry = state.config.buttons[i][pm.key]
+                  end
 
-            reaper.ImGui_TableSetColumnIndex(ctx, 2)
-            reaper.ImGui_PushID(ctx, i)
-            local changed, new_id = reaper.ImGui_InputText(ctx, "##id", tostring(btn.action or ""))
-            if changed then
-              btn.action = tonumber(new_id) or new_id
-              btn.desc = resolve_action_name(btn.action)
-            end
-            reaper.ImGui_PopID(ctx)
+                  reaper.ImGui_TableNextRow(ctx)
+                  
+                  reaper.ImGui_TableSetColumnIndex(ctx, 0)
+                  reaper.ImGui_Text(ctx, "Taste " .. i)
 
-            reaper.ImGui_TableSetColumnIndex(ctx, 3)
-            reaper.ImGui_Text(ctx, resolve_action_name(btn.action))
+                  reaper.ImGui_TableSetColumnIndex(ctx, 1)
+                  reaper.ImGui_TextColored(ctx, 0xFFAA00FF, pm.prefix .. (pm.offset + i))
 
-            reaper.ImGui_TableSetColumnIndex(ctx, 4)
-            reaper.ImGui_PushID(ctx, 100 + i)
-            if reaper.ImGui_Button(ctx, ">") then
-              local num = tonumber(btn.action)
-              if num then
-                reaper.Main_OnCommand(num, 0)
-              else
-                local str_num = reaper.NamedCommandLookup(tostring(btn.action))
-                if str_num > 0 then reaper.Main_OnCommand(str_num, 0) end
+                  reaper.ImGui_TableSetColumnIndex(ctx, 2)
+                  reaper.ImGui_PushID(ctx, pm.id_base + i)
+                  local changed, new_id = reaper.ImGui_InputText(ctx, "##id", tostring(btn_entry.action or ""))
+                  if changed then
+                    btn_entry.action = tonumber(new_id) or new_id
+                    btn_entry.desc = resolve_action_name(btn_entry.action)
+                  end
+                  reaper.ImGui_PopID(ctx)
+
+                  reaper.ImGui_TableSetColumnIndex(ctx, 3)
+                  reaper.ImGui_Text(ctx, resolve_action_name(btn_entry.action))
+
+                  reaper.ImGui_TableSetColumnIndex(ctx, 4)
+                  reaper.ImGui_PushID(ctx, pm.id_base + 500 + i)
+                  if reaper.ImGui_Button(ctx, ">") then
+                    local num = tonumber(btn_entry.action)
+                    if num then
+                      reaper.Main_OnCommand(num, 0)
+                    else
+                      local str_num = reaper.NamedCommandLookup(tostring(btn_entry.action))
+                      if str_num > 0 then reaper.Main_OnCommand(str_num, 0) end
+                    end
+                  end
+                  reaper.ImGui_PopID(ctx)
+                end
+                reaper.ImGui_EndTable(ctx)
               end
+              reaper.ImGui_EndTabItem(ctx)
             end
-            reaper.ImGui_PopID(ctx)
           end
-          reaper.ImGui_EndTable(ctx)
+          reaper.ImGui_EndTabBar(ctx)
         end
 
         reaper.ImGui_Spacing(ctx)

@@ -103,6 +103,10 @@ UlanziD100H_OSC_Bridge/
 │   ├── start_bridge_windows_hidden.vbs # Windows-Starter ohne Konsolenfenster (im Hintergrund)
 │   ├── start_bridge_windows.ps1    # PowerShell Starter (inkl. -Background, -Stop, -Test)
 │   └── start_bridge_macos.command  # macOS Terminal-Starter
+├── ulanzi_profile/
+│   ├── generate_ulanzi_profile.py  # Generator für Ulanzi-Studio-Profile & Markdown-Setup
+│   ├── REAPER_D100H_Profile.json   # Universell strukturiertes Ulanzi-Profil (26 Eingänge)
+│   └── ULANZI_STUDIO_SETUP.md      # Schritt-für-Schritt Referenztabelle für Ulanzi Studio
 ├── tests/
 │   └── verify_project.py           # Validierungssuite für XML, JSON, Python & Lua
 ├── index.xml                       # Root Mirror für direkte ReaPack-Einbindung
@@ -146,10 +150,11 @@ Das Repository wird direkt von deiner lokalen Festplatte in REAPER eingebunden:
 
 ---
 
-## 5. Schritt 3: Hotkeys in Ulanzi Studio konfigurieren
+## 5. Schritt 3: Hotkeys in Ulanzi Studio konfigurieren (26 Eingänge)
 
-Öffne die Software **Ulanzi Studio** zur Konfiguration deines Ulanzi D100H und hinterlege für die 12 Hardware-Eingänge folgende Tastatur-Shortcuts:
+Ab Version **1.1.0** unterstützt das System die **3-fach-Belegung** der 7 Hardware-Tasten (Single Press, Double Press, Triple Press) sowie die 5 Drehregler-Aktionen (**26 Aktionen insgesamt**):
 
+### A. Drehregler / Rotary Dial (5 Aktionen)
 | Hardware-Eingang | Empfohlener Typ | Tastatur-Shortcut | Standard-Funktion in REAPER |
 | :--- | :--- | :--- | :--- |
 | **Dial Left (Drehen links)** | Hotkey | `Ctrl + Alt + Shift + F13` | Timeline Scrub zurück / Zoom out |
@@ -157,16 +162,43 @@ Das Repository wird direkt von deiner lokalen Festplatte in REAPER eingebunden:
 | **Dial Press (Klick)** | Hotkey | `Ctrl + Alt + Shift + F15` | Auswahl aufheben (Unselect All) |
 | **Dial Press + Rotate Left** | Hotkey | `Ctrl + Alt + Shift + F16` | Horizontal Zoom out (`/zoom/x`) |
 | **Dial Press + Rotate Right** | Hotkey | `Ctrl + Alt + Shift + F17` | Horizontal Zoom in (`/zoom/x`) |
-| **Button 1** | Hotkey | `Ctrl + Alt + Shift + F18` | Transport: Play (`1007`) |
-| **Button 2** | Hotkey | `Ctrl + Alt + Shift + F19` | Transport: Stop (`1016`) |
-| **Button 3** | Hotkey | `Ctrl + Alt + Shift + F20` | Transport: Record (`1013`) |
-| **Button 4** | Hotkey | `Ctrl + Alt + Shift + F21` | Options: Toggle Metronome (`40364`) |
-| **Button 5** | Hotkey | `Ctrl + Alt + Shift + F22` | Item: Split at edit cursor (`40757`) |
-| **Button 6** | Hotkey | `Ctrl + Alt + Shift + F23` | Edit: Undo (`40029`) |
-| **Button 7** | Hotkey | `Ctrl + Alt + Shift + F24` | Edit: Redo (`40030`) |
+
+### B. Hardware-Tasten 1–7: Single Press / 1x Klick (7 Aktionen)
+| Taste | Trigger-Typ in Ulanzi Studio | Tastatur-Shortcut | Standard-Aktion in REAPER |
+| :--- | :--- | :--- | :--- |
+| **Taste 1** | `Single Click` | `Ctrl + Alt + Shift + F18` | Transport: Play (`1007`) |
+| **Taste 2** | `Single Click` | `Ctrl + Alt + Shift + F19` | Transport: Stop (`1016`) |
+| **Taste 3** | `Single Click` | `Ctrl + Alt + Shift + F20` | Transport: Record (`1013`) |
+| **Taste 4** | `Single Click` | `Ctrl + Alt + Shift + F21` | Options: Toggle Metronome (`40364`) |
+| **Taste 5** | `Single Click` | `Ctrl + Alt + Shift + F22` | Item: Split at edit cursor (`40757`) |
+| **Taste 6** | `Single Click` | `Ctrl + Alt + Shift + F23` | Edit: Undo (`40029`) |
+| **Taste 7** | `Single Click` | `Ctrl + Alt + Shift + F24` | Edit: Redo (`40030`) |
+
+### C. Hardware-Tasten 1–7: Double Press / 2x Klick (7 Aktionen)
+| Taste | Trigger-Typ in Ulanzi Studio | Tastatur-Shortcut | Standard-Aktion in REAPER |
+| :--- | :--- | :--- | :--- |
+| **Taste 1** | `Double Click` | `Ctrl + Shift + Win + F13` | Transport: Zum Projektanfang (`40042`) |
+| **Taste 2** | `Double Click` | `Ctrl + Shift + Win + F14` | Transport: Zum Projektende (`40043`) |
+| **Taste 3** | `Double Click` | `Ctrl + Shift + Win + F15` | Options: Toggle repeat / loop (`1068`) |
+| **Taste 4** | `Double Click` | `Ctrl + Shift + Win + F16` | Markers: Insert marker (`40157`) |
+| **Taste 5** | `Double Click` | `Ctrl + Shift + Win + F17` | Item: Set item start to cursor (`40612`) |
+| **Taste 6** | `Double Click` | `Ctrl + Shift + Win + F18` | Track: Go to previous track (`40286`) |
+| **Taste 7** | `Double Click` | `Ctrl + Shift + Win + F19` | Track: Go to next track (`40285`) |
+
+### D. Hardware-Tasten 1–7: Triple Press / 3x Klick (7 Aktionen)
+| Taste | Trigger-Typ in Ulanzi Studio | Tastatur-Shortcut | Standard-Aktion in REAPER |
+| :--- | :--- | :--- | :--- |
+| **Taste 1** | `Triple Click` | `Alt + Shift + Win + F13` | Track: Toggle mute selected track (`6`) |
+| **Taste 2** | `Triple Click` | `Alt + Shift + Win + F14` | Track: Toggle solo selected track (`7`) |
+| **Taste 3** | `Triple Click` | `Alt + Shift + Win + F15` | Track: Toggle record arm (`9`) |
+| **Taste 4** | `Triple Click` | `Alt + Shift + Win + F16` | Track: View FX chain (`40293`) |
+| **Taste 5** | `Triple Click` | `Alt + Shift + Win + F17` | Item: Remove items (`40006`) |
+| **Taste 6** | `Triple Click` | `Alt + Shift + Win + F18` | View: Zoom out horizontal (`1011`) |
+| **Taste 7** | `Triple Click` | `Alt + Shift + Win + F19` | View: Zoom in horizontal (`1012`) |
 
 > [!TIP]
-> Die Tastenkombinationen `F13` bis `F24` mit Modifikatoren sind ideal, da sie nicht mit normalen Programm-Shortcuts kollidieren. Unter Windows unterdrückt die Bridge diese Tastenkombinationen mit einem Low-Level Hook (`WH_KEYBOARD_LL`), sodass keinerlei System-Warntöne ertönen.
+> **Automatischer Ulanzi-Studio Profil-Generator:**  
+> Im Ordner `ulanzi_profile/` befindet sich das Skript `generate_ulanzi_profile.py`. Es erzeugt automatisch die Datei `REAPER_D100H_Profile.json` sowie `ULANZI_STUDIO_SETUP.md`. Falls du eine aus Ulanzi Studio exportierte Vorlagendatei (`template.json` o. ä.) in diesen Ordner legst, klont das Skript deren Containerstruktur automatisch!
 
 ---
 

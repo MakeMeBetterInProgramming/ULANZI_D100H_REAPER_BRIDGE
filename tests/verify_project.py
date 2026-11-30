@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: tests/verify_project.py
 # Zweck:     Projektweite Verifikationssuite für XML, JSON, Python & Lua
-# Version:   1.0.5
-# Stand:     2026-11-28 15:51:20
+# Version:   1.1.0
+# Stand:     2026-11-28 16:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -44,22 +44,27 @@ for xml_file in ["index.xml", "reapack/index.xml"]:
         sys.exit(1)
 
 print("\n=== 2. JSON-VALIDIERUNG ===")
-for json_file in ["bridge/config.json"]:
+for json_file in ["bridge/config.json", "ulanzi_profile/REAPER_D100H_Profile.json"]:
     try:
         with open(json_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        mappings = data.get("mappings", {})
-        print(f"[OK] {json_file}: Gültiges JSON.")
-        print(f"  -> Netzwerk: Host {data['network']['reaper_ip']}, Port {data['network']['reaper_port']}")
-        print(f"  -> Schwellenwerte: Fast <={data['acceleration']['fast_threshold_ms']}ms, Med <={data['acceleration']['medium_threshold_ms']}ms")
-        print(f"  -> Autostart / Auto-Exit: {data.get('behavior', {}).get('auto_exit_with_reaper')}")
-        print(f"  -> Mappings vorhanden: {len(mappings)} Eingänge konfiguriert")
+        if "mappings" in data:
+            mappings = data.get("mappings", {})
+            assert len(mappings) == 26, f"Erwartet 26 Mappings, aber {len(mappings)} gefunden!"
+            print(f"[OK] {json_file}: Gültiges JSON mit allen 26 Mappings konfiguriert.")
+            print(f"  -> Netzwerk: Host {data['network']['reaper_ip']}, Port {data['network']['reaper_port']}")
+            print(f"  -> Schwellenwerte: Fast <={data['acceleration']['fast_threshold_ms']}ms, Med <={data['acceleration']['medium_threshold_ms']}ms")
+            print(f"  -> Autostart / Auto-Exit: {data.get('behavior', {}).get('auto_exit_with_reaper')}")
+        elif "profileInfo" in data:
+            actions = data.get("actions", [])
+            assert len(actions) == 26, f"Erwartet 26 Aktionen im Ulanzi Profil, aber {len(actions)} gefunden!"
+            print(f"[OK] {json_file}: Gültiges Ulanzi-Studio-Profil mit {len(actions)} Aktionen.")
     except Exception as e:
         print(f"[FEHLER] {json_file}: {e}")
         sys.exit(1)
 
 print("\n=== 3. PYTHON-KOMPILIERUNG & SYNTAX ===")
-for py_file in ["bridge/bridge.py", "reapack/build_local_index.py"]:
+for py_file in ["bridge/bridge.py", "reapack/build_local_index.py", "ulanzi_profile/generate_ulanzi_profile.py"]:
     try:
         py_compile.compile(py_file, doraise=True)
         print(f"[OK] {py_file}: Python-Syntax fehlerfrei kompiliert.")
@@ -105,6 +110,10 @@ try:
         stripped = line.strip()
         if stripped and not stripped.startswith("#"):
             active_tokens.append(stripped.split()[0])
+    action_line = [l for l in lines if l.startswith("ACTION")][0]
+    for pattern in ["t/ulanzi/button/@/single", "t/ulanzi/button/@/double", "t/ulanzi/button/@/triple"]:
+        assert pattern in action_line, f"Pattern {pattern} fehlt in ACTION-Zeile!"
+    print("[OK] ACTION-Zeile enthält alle Single/Double/Triple Wildcard-Patterns.")
     print(f"[OK] {osc_file}: {len(lines)} Zeilen, {len(active_tokens)} aktive Pattern-Tokens gefunden.")
 except Exception as e:
     print(f"[FEHLER] {osc_file}: {e}")

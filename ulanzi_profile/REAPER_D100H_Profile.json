@@ -1,0 +1,478 @@
+{
+  "profileInfo": {
+    "name": "REAPER DAW Controller",
+    "version": "1.1.0",
+    "device": "Ulanzi D100H",
+    "generator": "FK_UlanziD100H_Profile_Generator",
+    "timestamp": "2026-11-28 16:18:00",
+    "author": "Frank Kuempel (FK)",
+    "license": "MIT",
+    "description": "Vollständige 26-Eingänge Hotkey-Matrix für den Ulanzi D100H Hardware-Controller (Dial + 7 Tasten mit Single/Double/Triple Press)"
+  },
+  "totalInputs": 26,
+  "actions": [
+    {
+      "id": "dial_left",
+      "category": "Dial",
+      "name": "Dial Left (Drehen links)",
+      "trigger": "rotateLeft",
+      "hotkey_str": "Ctrl + Alt + Shift + F13",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F13",
+      "osc_address": "/ulanzi/dial/step",
+      "osc_value": -1.0,
+      "reaper_action": "Timeline Scrub / Step zurück",
+      "desc": "Timeline Scrubbing / Zoom Out / Track Vol-"
+    },
+    {
+      "id": "dial_right",
+      "category": "Dial",
+      "name": "Dial Right (Drehen rechts)",
+      "trigger": "rotateRight",
+      "hotkey_str": "Ctrl + Alt + Shift + F14",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F14",
+      "osc_address": "/ulanzi/dial/step",
+      "osc_value": 1.0,
+      "reaper_action": "Timeline Scrub / Step vor",
+      "desc": "Timeline Scrubbing / Zoom In / Track Vol+"
+    },
+    {
+      "id": "dial_press",
+      "category": "Dial",
+      "name": "Dial Press (Klick)",
+      "trigger": "press",
+      "hotkey_str": "Ctrl + Alt + Shift + F15",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F15",
+      "osc_address": "/action/40297",
+      "osc_value": 1.0,
+      "reaper_action": "40297 (Unselect all tracks/items/envelope points)",
+      "desc": "Alle Auswahlen im Projekt aufheben"
+    },
+    {
+      "id": "dial_shift_left",
+      "category": "Dial",
+      "name": "Dial Press + Rotate Left",
+      "trigger": "pressRotateLeft",
+      "hotkey_str": "Ctrl + Alt + Shift + F16",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F16",
+      "osc_address": "/zoom/x",
+      "osc_value": -1.0,
+      "reaper_action": "1011 (View: Zoom out horizontal)",
+      "desc": "Horizontal herauszoomen"
+    },
+    {
+      "id": "dial_shift_right",
+      "category": "Dial",
+      "name": "Dial Press + Rotate Right",
+      "trigger": "pressRotateRight",
+      "hotkey_str": "Ctrl + Alt + Shift + F17",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F17",
+      "osc_address": "/zoom/x",
+      "osc_value": 1.0,
+      "reaper_action": "1012 (View: Zoom in horizontal)",
+      "desc": "Horizontal hineinzoomen"
+    },
+    {
+      "id": "button_1_single",
+      "category": "Single Press",
+      "button_idx": 1,
+      "name": "Button 1 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F18",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F18",
+      "osc_address": "/ulanzi/button/1/single",
+      "osc_value": 1.0,
+      "reaper_action": "1007 (Transport: Play)",
+      "desc": "Wiedergabe starten"
+    },
+    {
+      "id": "button_2_single",
+      "category": "Single Press",
+      "button_idx": 2,
+      "name": "Button 2 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F19",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F19",
+      "osc_address": "/ulanzi/button/2/single",
+      "osc_value": 1.0,
+      "reaper_action": "1016 (Transport: Stop)",
+      "desc": "Wiedergabe stoppen"
+    },
+    {
+      "id": "button_3_single",
+      "category": "Single Press",
+      "button_idx": 3,
+      "name": "Button 3 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F20",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F20",
+      "osc_address": "/ulanzi/button/3/single",
+      "osc_value": 1.0,
+      "reaper_action": "1013 (Transport: Record)",
+      "desc": "Aufnahme starten"
+    },
+    {
+      "id": "button_4_single",
+      "category": "Single Press",
+      "button_idx": 4,
+      "name": "Button 4 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F21",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F21",
+      "osc_address": "/ulanzi/button/4/single",
+      "osc_value": 1.0,
+      "reaper_action": "40364 (Options: Toggle metronome)",
+      "desc": "Metronom ein/ausschalten"
+    },
+    {
+      "id": "button_5_single",
+      "category": "Single Press",
+      "button_idx": 5,
+      "name": "Button 5 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F22",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F22",
+      "osc_address": "/ulanzi/button/5/single",
+      "osc_value": 1.0,
+      "reaper_action": "40757 (Item: Split items at edit cursor)",
+      "desc": "Item am Edit-Cursor schneiden"
+    },
+    {
+      "id": "button_6_single",
+      "category": "Single Press",
+      "button_idx": 6,
+      "name": "Button 6 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F23",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F23",
+      "osc_address": "/ulanzi/button/6/single",
+      "osc_value": 1.0,
+      "reaper_action": "40029 (Edit: Undo)",
+      "desc": "Rückgängig"
+    },
+    {
+      "id": "button_7_single",
+      "category": "Single Press",
+      "button_idx": 7,
+      "name": "Button 7 (Single Press)",
+      "trigger": "singleClick",
+      "hotkey_str": "Ctrl + Alt + Shift + F24",
+      "modifiers": [
+        "ctrl",
+        "alt",
+        "shift"
+      ],
+      "key": "F24",
+      "osc_address": "/ulanzi/button/7/single",
+      "osc_value": 1.0,
+      "reaper_action": "40030 (Edit: Redo)",
+      "desc": "Wiederholen"
+    },
+    {
+      "id": "button_1_double",
+      "category": "Double Press",
+      "button_idx": 1,
+      "name": "Button 1 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F13",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F13",
+      "osc_address": "/ulanzi/button/1/double",
+      "osc_value": 1.0,
+      "reaper_action": "40042 (Transport: Go to start of project)",
+      "desc": "Zum Projektanfang springen"
+    },
+    {
+      "id": "button_2_double",
+      "category": "Double Press",
+      "button_idx": 2,
+      "name": "Button 2 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F14",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F14",
+      "osc_address": "/ulanzi/button/2/double",
+      "osc_value": 1.0,
+      "reaper_action": "40043 (Transport: Go to end of project)",
+      "desc": "Zum Projektende springen"
+    },
+    {
+      "id": "button_3_double",
+      "category": "Double Press",
+      "button_idx": 3,
+      "name": "Button 3 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F15",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F15",
+      "osc_address": "/ulanzi/button/3/double",
+      "osc_value": 1.0,
+      "reaper_action": "1068 (Options: Toggle repeat loop)",
+      "desc": "Loop-Wiedergabe ein/ausschalten"
+    },
+    {
+      "id": "button_4_double",
+      "category": "Double Press",
+      "button_idx": 4,
+      "name": "Button 4 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F16",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F16",
+      "osc_address": "/ulanzi/button/4/double",
+      "osc_value": 1.0,
+      "reaper_action": "40157 (Markers: Insert marker at current position)",
+      "desc": "Marker an Cursor-Position setzen"
+    },
+    {
+      "id": "button_5_double",
+      "category": "Double Press",
+      "button_idx": 5,
+      "name": "Button 5 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F17",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F17",
+      "osc_address": "/ulanzi/button/5/double",
+      "osc_value": 1.0,
+      "reaper_action": "40612 (Item: Set item start to edit cursor)",
+      "desc": "Item-Start an Cursor anpassen (Trim left)"
+    },
+    {
+      "id": "button_6_double",
+      "category": "Double Press",
+      "button_idx": 6,
+      "name": "Button 6 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F18",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F18",
+      "osc_address": "/ulanzi/button/6/double",
+      "osc_value": 1.0,
+      "reaper_action": "40286 (Track: Go to previous track)",
+      "desc": "Vorherigen Track auswählen"
+    },
+    {
+      "id": "button_7_double",
+      "category": "Double Press",
+      "button_idx": 7,
+      "name": "Button 7 (Double Press)",
+      "trigger": "doubleClick",
+      "hotkey_str": "Ctrl + Shift + Win + F19",
+      "modifiers": [
+        "ctrl",
+        "shift",
+        "win"
+      ],
+      "key": "F19",
+      "osc_address": "/ulanzi/button/7/double",
+      "osc_value": 1.0,
+      "reaper_action": "40285 (Track: Go to next track)",
+      "desc": "Nächsten Track auswählen"
+    },
+    {
+      "id": "button_1_triple",
+      "category": "Triple Press",
+      "button_idx": 1,
+      "name": "Button 1 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F13",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F13",
+      "osc_address": "/ulanzi/button/1/triple",
+      "osc_value": 1.0,
+      "reaper_action": "6 (Track: Toggle mute for selected tracks)",
+      "desc": "Mute für gewählte Tracks umschalten"
+    },
+    {
+      "id": "button_2_triple",
+      "category": "Triple Press",
+      "button_idx": 2,
+      "name": "Button 2 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F14",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F14",
+      "osc_address": "/ulanzi/button/2/triple",
+      "osc_value": 1.0,
+      "reaper_action": "7 (Track: Toggle solo for selected tracks)",
+      "desc": "Solo für gewählte Tracks umschalten"
+    },
+    {
+      "id": "button_3_triple",
+      "category": "Triple Press",
+      "button_idx": 3,
+      "name": "Button 3 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F15",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F15",
+      "osc_address": "/ulanzi/button/3/triple",
+      "osc_value": 1.0,
+      "reaper_action": "9 (Track: Toggle record arm for selected tracks)",
+      "desc": "Aufnahmebereitschaft (RecArm) umschalten"
+    },
+    {
+      "id": "button_4_triple",
+      "category": "Triple Press",
+      "button_idx": 4,
+      "name": "Button 4 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F16",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F16",
+      "osc_address": "/ulanzi/button/4/triple",
+      "osc_value": 1.0,
+      "reaper_action": "40293 (Track: View FX chain for current track)",
+      "desc": "FX-Kette des aktuellen Tracks öffnen"
+    },
+    {
+      "id": "button_5_triple",
+      "category": "Triple Press",
+      "button_idx": 5,
+      "name": "Button 5 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F17",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F17",
+      "osc_address": "/ulanzi/button/5/triple",
+      "osc_value": 1.0,
+      "reaper_action": "40006 (Item: Remove items)",
+      "desc": "Ausgewählte Items löschen"
+    },
+    {
+      "id": "button_6_triple",
+      "category": "Triple Press",
+      "button_idx": 6,
+      "name": "Button 6 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F18",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F18",
+      "osc_address": "/ulanzi/button/6/triple",
+      "osc_value": 1.0,
+      "reaper_action": "1011 (View: Zoom out horizontal)",
+      "desc": "Horizontal herauszoomen"
+    },
+    {
+      "id": "button_7_triple",
+      "category": "Triple Press",
+      "button_idx": 7,
+      "name": "Button 7 (Triple Press)",
+      "trigger": "tripleClick",
+      "hotkey_str": "Alt + Shift + Win + F19",
+      "modifiers": [
+        "alt",
+        "shift",
+        "win"
+      ],
+      "key": "F19",
+      "osc_address": "/ulanzi/button/7/triple",
+      "osc_value": 1.0,
+      "reaper_action": "1012 (View: Zoom in horizontal)",
+      "desc": "Horizontal hineinzoomen"
+    }
+  ]
+}

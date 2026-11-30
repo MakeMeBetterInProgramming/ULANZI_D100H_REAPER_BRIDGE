@@ -1,6 +1,6 @@
 # Ulanzi D100H OSC Bridge für REAPER DAW (Lokales Paket)
 
-Interaktiver Konfigurations-Manager und OSC-Patterngenerator zur Integration des **Ulanzi D100H** Controllers in REAPER.
+Interaktiver Konfigurations-Manager und OSC-Patterngenerator zur Integration des **Ulanzi D100H** Controllers in REAPER mit voller Unterstützung für 26 Eingänge (5 Dial-Aktionen + 7 Tasten mit Single, Double & Triple Press).
 
 ## Lokale Offline-Installation
 1. Binde dieses Repository lokal über **Extensions > ReaPack > Manage repositories > Import/export > Import repositories...** ein:

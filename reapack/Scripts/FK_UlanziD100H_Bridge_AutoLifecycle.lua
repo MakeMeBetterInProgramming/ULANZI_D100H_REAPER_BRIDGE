@@ -1,15 +1,15 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua
 -- Zweck:     Automatischer Hintergrund-Start & -Stopp der Ulanzi Python OSC Bridge
--- Version:   1.0.5
--- Stand:     2026-11-28 15:51:20
+-- Version:   1.1.0
+-- Stand:     2026-11-28 16:15:00
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Bridge Background Auto-Lifecycle (Auto-Start / Auto-Stop)
 -- @author Frank Kuempel (FK)
--- @version 1.0.5
--- @changelog v1.0.5: Automatischer Start & Stopp der Python-OSC-Bridge mit REAPER (fensterlos via pythonw, PID-Tracking, atexit-Cleanup)
+-- @version 1.1.0
+-- @changelog v1.1.0: Unterstützung für 26 Eingänge (Single/Double/Triple Press Matrix), fensterloser Start via pythonw & REAPER atexit-Cleanup
 -- @about
 --   # Ulanzi D100H OSC Bridge Auto-Lifecycle
 --   Startet die Python-OSC-Bridge beim Öffnen von REAPER automatisch und ohne sichtbares

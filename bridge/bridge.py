@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: bridge/bridge.py
 # Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW
-# Version:   1.0.5
-# Stand:     2026-11-28 15:51:20
+# Version:   1.1.0
+# Stand:     2026-11-28 16:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -76,6 +76,8 @@ if IS_WINDOWS:
     VK_SHIFT = 0x10
     VK_CONTROL = 0x11
     VK_MENU = 0x12  # Alt
+    VK_LWIN = 0x5B  # Left Windows Key
+    VK_RWIN = 0x5C  # Right Windows Key
 
     VK_F13 = 0x7C
     VK_F14 = 0x7D
@@ -90,20 +92,20 @@ if IS_WINDOWS:
     VK_F23 = 0x86
     VK_F24 = 0x87
 
-# Virtual Key zu Input-Mapping Identifier
+# Virtual Key zu Input-Mapping Identifier (Standard Fallback)
 VK_MAP = {
-    0x7C: "dial_left",         # F13
-    0x7D: "dial_right",        # F14
-    0x7E: "dial_press",        # F15
-    0x7F: "dial_shift_left",   # F16
-    0x80: "dial_shift_right",  # F17
-    0x81: "button_1",          # F18
-    0x82: "button_2",          # F19
-    0x83: "button_3",          # F20
-    0x84: "button_4",          # F21
-    0x85: "button_5",          # F22
-    0x86: "button_6",          # F23
-    0x87: "button_7",          # F24
+    0x7C: "dial_left",
+    0x7D: "dial_right",
+    0x7E: "dial_press",
+    0x7F: "dial_shift_left",
+    0x80: "dial_shift_right",
+    0x81: "button_1_single",
+    0x82: "button_2_single",
+    0x83: "button_3_single",
+    0x84: "button_4_single",
+    0x85: "button_5_single",
+    0x86: "button_6_single",
+    0x87: "button_7_single",
 }
 
 
@@ -358,6 +360,10 @@ class UlanziOSCBridge:
     def handle_input(self, input_key: str):
         """Verarbeitet einen erkannten D100H-Eingang und sendet das passende OSC-Paket."""
         mapping = self.mappings.get(input_key)
+        if not mapping and input_key.endswith("_single"):
+            # Abwärtskompatibler Fallback für "button_X"
+            mapping = self.mappings.get(input_key[:-7])
+
         if not mapping:
             if self.verbose:
                 print(f"[INPUT] Keine Zuweisung für: {input_key}")
@@ -388,18 +394,36 @@ class UlanziOSCBridge:
                 if self.verbose or self.test_mode:
                     print(f"[DIAL-ACTION] {input_key.upper()} ({tier}) -> {address} (Δt: {delta_ms:.1f}ms)")
         else:
-            # Button oder Dial Press (unterstützt Trigger 1.0 oder Payload-Strings)
-            address = mapping.get("osc_address", "/action/1007")
+            # Button (Single / Double / Triple) oder Dial Press
+            address = mapping.get("osc_address", "")
             raw_arg = mapping.get("osc_arg", 1.0)
             if isinstance(raw_arg, str):
-                self.osc_client.send_message(address, raw_arg)
+                arg_val = raw_arg
                 arg_display = f'"{raw_arg}"'
             else:
                 arg_val = float(raw_arg)
-                self.osc_client.send_message(address, arg_val)
                 arg_display = str(arg_val)
+
+            # 1. Konfigurierte OSC-Adresse senden (z. B. /ulanzi/button/1/single)
+            if address:
+                self.osc_client.send_message(address, arg_val)
+
+            # 2. Falls eine REAPER Action-ID hinterlegt ist, direkt abfeuern
+            act_id = mapping.get("reaper_action")
+            if act_id:
+                if isinstance(act_id, str) and not act_id.isdigit():
+                    self.osc_client.send_message("/action/str", act_id)
+                else:
+                    self.osc_client.send_message(f"/action/{act_id}", 1.0)
+                    press_type = "single"
+                    if "_double" in input_key:
+                        press_type = "double"
+                    elif "_triple" in input_key:
+                        press_type = "triple"
+                    self.osc_client.send_message(f"/ulanzi/button/{act_id}/{press_type}", 1.0)
+
             if self.verbose or self.test_mode:
-                print(f"[BUTTON] {input_key.upper()} -> {address} {arg_display} ({desc})")
+                print(f"[BUTTON] {input_key.upper()} -> {address} {arg_display} (Action: {act_id or '-'}) ({desc})")
 
     def run_windows_native_hook(self):
         """Installiert einen systemweiten Low-Level-Tastatur-Hook unter Windows mit Blockierung."""
@@ -410,25 +434,46 @@ class UlanziOSCBridge:
                 kbd = lParam.contents
                 vk = kbd.vkCode
 
-                # Prüfe, ob es eine der Tasten F13 bis F24 ist
-                if vk in VK_MAP:
-                    # Prüfe Modifikatoren: Strg + Alt + Umschalt
+                # Prüfe F13 (0x7C) bis F24 (0x87)
+                if 0x7C <= vk <= 0x87:
                     ctrl_down = bool(user32.GetAsyncKeyState(VK_CONTROL) & 0x8000)
                     alt_down = bool(user32.GetAsyncKeyState(VK_MENU) & 0x8000)
                     shift_down = bool(user32.GetAsyncKeyState(VK_SHIFT) & 0x8000)
+                    win_down = bool((user32.GetAsyncKeyState(0x5B) & 0x8000) or (user32.GetAsyncKeyState(0x5C) & 0x8000))
 
-                    if ctrl_down and alt_down and shift_down:
-                        # Prüfe REAPER Fokus
+                    input_key = None
+
+                    # Modus 1: Ctrl + Alt + Shift (ohne Win) -> Dial (F13-F17) & Buttons 1-7 Single (F18-F24)
+                    if ctrl_down and alt_down and shift_down and not win_down:
+                        if vk == 0x7C: input_key = "dial_left"
+                        elif vk == 0x7D: input_key = "dial_right"
+                        elif vk == 0x7E: input_key = "dial_press"
+                        elif vk == 0x7F: input_key = "dial_shift_left"
+                        elif vk == 0x80: input_key = "dial_shift_right"
+                        elif 0x81 <= vk <= 0x87:
+                            btn_idx = vk - 0x81 + 1  # F18 -> 1 ... F24 -> 7
+                            input_key = f"button_{btn_idx}_single"
+
+                    # Modus 2: Ctrl + Shift + Win (ohne Alt) -> Buttons 1-7 Double (F13-F19)
+                    elif ctrl_down and shift_down and win_down and not alt_down:
+                        if 0x7C <= vk <= 0x82:
+                            btn_idx = vk - 0x7C + 1  # F13 -> 1 ... F19 -> 7
+                            input_key = f"button_{btn_idx}_double"
+
+                    # Modus 3: Alt + Shift + Win (ohne Ctrl) -> Buttons 1-7 Triple (F13-F19)
+                    elif alt_down and shift_down and win_down and not ctrl_down:
+                        if 0x7C <= vk <= 0x82:
+                            btn_idx = vk - 0x7C + 1  # F13 -> 1 ... F19 -> 7
+                            input_key = f"button_{btn_idx}_triple"
+
+                    if input_key:
                         if self.is_reaper_focused():
-                            input_key = VK_MAP[vk]
                             self.handle_input(input_key)
-
                             if self.suppress_hotkeys:
-                                # 1 zurückgeben unterdrückt das Weiterleiten der Taste an Windows!
-                                return 1
+                                return 1  # Verhindert Weiterleitung an Windows & Startmenü
                         else:
                             if self.verbose:
-                                print(f"[IGNORIERT] Hotkey {VK_MAP[vk]} empfangen, aber REAPER ist nicht fokussiert.")
+                                print(f"[IGNORIERT] {input_key} empfangen, aber REAPER ist nicht fokussiert.")
 
             return user32.CallNextHookEx(self.hook_id, nCode, wParam, lParam)
 
@@ -445,7 +490,7 @@ class UlanziOSCBridge:
             self.run_pynput_listener()
             return
 
-        print("[HOOK] Windows Hook erfolgreich aktiv. Drücke Strg+C zum Beenden.")
+        print("[HOOK] Windows Hook erfolgreich aktiv (26 Eingänge: Single/Double/Triple). Drücke Strg+C zum Beenden.")
         self.running = True
         self.start_watchdog()
 
@@ -475,23 +520,8 @@ class UlanziOSCBridge:
             print("Bitte ausführen: pip install -r requirements.txt")
             sys.exit(1)
 
-        print("[HOOK] Starte Cross-Platform pynput Keyboard Listener...")
+        print("[HOOK] Starte Cross-Platform pynput Keyboard Listener (26 Eingänge)...")
         active_modifiers = set()
-
-        key_str_map = {
-            keyboard.Key.f13: "dial_left",
-            keyboard.Key.f14: "dial_right",
-            keyboard.Key.f15: "dial_press",
-            keyboard.Key.f16: "dial_shift_left",
-            keyboard.Key.f17: "dial_shift_right",
-            keyboard.Key.f18: "button_1",
-            keyboard.Key.f19: "button_2",
-            keyboard.Key.f20: "button_3",
-            keyboard.Key.f21: "button_4",
-            keyboard.Key.f22: "button_5",
-            keyboard.Key.f23: "button_6",
-            keyboard.Key.f24: "button_7",
-        }
 
         def on_press(key):
             if key in (keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r):
@@ -500,14 +530,65 @@ class UlanziOSCBridge:
                 active_modifiers.add('alt')
             elif key in (keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r):
                 active_modifiers.add('shift')
+            elif key in (keyboard.Key.cmd, keyboard.Key.cmd_l, keyboard.Key.cmd_r):
+                active_modifiers.add('win')
 
-            if {'ctrl', 'alt', 'shift'}.issubset(active_modifiers):
-                if key in key_str_map:
-                    if self.is_reaper_focused():
-                        input_key = key_str_map[key]
-                        self.handle_input(input_key)
-                    elif self.verbose:
-                        print(f"[IGNORIERT] {key} empfangen, aber REAPER ist nicht aktiv.")
+            ctrl_down = 'ctrl' in active_modifiers
+            alt_down = 'alt' in active_modifiers
+            shift_down = 'shift' in active_modifiers
+            win_down = 'win' in active_modifiers
+
+            input_key = None
+
+            # 1. Single Press & Dial: Ctrl + Alt + Shift (ohne Win)
+            if ctrl_down and alt_down and shift_down and not win_down:
+                single_map = {
+                    keyboard.Key.f13: "dial_left",
+                    keyboard.Key.f14: "dial_right",
+                    keyboard.Key.f15: "dial_press",
+                    keyboard.Key.f16: "dial_shift_left",
+                    keyboard.Key.f17: "dial_shift_right",
+                    keyboard.Key.f18: "button_1_single",
+                    keyboard.Key.f19: "button_2_single",
+                    keyboard.Key.f20: "button_3_single",
+                    keyboard.Key.f21: "button_4_single",
+                    keyboard.Key.f22: "button_5_single",
+                    keyboard.Key.f23: "button_6_single",
+                    keyboard.Key.f24: "button_7_single",
+                }
+                input_key = single_map.get(key)
+
+            # 2. Double Press: Ctrl + Shift + Win (ohne Alt) -> F13..F19 (Button 1..7)
+            elif ctrl_down and shift_down and win_down and not alt_down:
+                double_map = {
+                    keyboard.Key.f13: "button_1_double",
+                    keyboard.Key.f14: "button_2_double",
+                    keyboard.Key.f15: "button_3_double",
+                    keyboard.Key.f16: "button_4_double",
+                    keyboard.Key.f17: "button_5_double",
+                    keyboard.Key.f18: "button_6_double",
+                    keyboard.Key.f19: "button_7_double",
+                }
+                input_key = double_map.get(key)
+
+            # 3. Triple Press: Alt + Shift + Win (ohne Ctrl) -> F13..F19 (Button 1..7)
+            elif alt_down and shift_down and win_down and not ctrl_down:
+                triple_map = {
+                    keyboard.Key.f13: "button_1_triple",
+                    keyboard.Key.f14: "button_2_triple",
+                    keyboard.Key.f15: "button_3_triple",
+                    keyboard.Key.f16: "button_4_triple",
+                    keyboard.Key.f17: "button_5_triple",
+                    keyboard.Key.f18: "button_6_triple",
+                    keyboard.Key.f19: "button_7_triple",
+                }
+                input_key = triple_map.get(key)
+
+            if input_key:
+                if self.is_reaper_focused():
+                    self.handle_input(input_key)
+                elif self.verbose:
+                    print(f"[IGNORIERT] {input_key} empfangen, aber REAPER ist nicht aktiv.")
 
         def on_release(key):
             if key in (keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r):
@@ -516,6 +597,8 @@ class UlanziOSCBridge:
                 active_modifiers.discard('alt')
             elif key in (keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r):
                 active_modifiers.discard('shift')
+            elif key in (keyboard.Key.cmd, keyboard.Key.cmd_l, keyboard.Key.cmd_r):
+                active_modifiers.discard('win')
 
         self.running = True
         self.start_watchdog()
@@ -551,8 +634,9 @@ class UlanziOSCBridge:
     def start(self):
         """Startet die Bridge passend zum Betriebssystem."""
         print("=" * 70)
-        print(" Ulanzi D100H OSC Bridge v1.0.5 für REAPER DAW")
+        print(" Ulanzi D100H OSC Bridge v1.1.0 für REAPER DAW")
         print(f" Ziel: {self.reaper_ip}:{self.reaper_port} | Fokus-Erkennung: {self.require_reaper_focus}")
+        print(f" Modus: 26 Eingänge (5 Dial + 7 Single + 7 Double + 7 Triple Press)")
         print(f" PID-Datei: {self.pid_file} (PID: {os.getpid()})")
         if self.auto_exit_with_reaper or self.parent_pid:
             print(f" Watchdog: Aktiviert (beendet Bridge automatisch mit REAPER)")
