@@ -7,11 +7,11 @@ Interaktiver Konfigurations-Manager und OSC-Patterngenerator zur Integration des
    ```text
    file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/index.xml
    ```
-2. Installiere das Paket `FK_UlanziD100H_OSC_Manager.lua` über den ReaPack-Browser.
+2. Installiere die Pakete `FK_UlanziD100H_OSC_Manager.lua` und `FK_UlanziD100H_Bridge_AutoLifecycle.lua` über den ReaPack-Browser.
 3. Starte die Action `Script: FK_UlanziD100H_OSC_Manager.lua` in der REAPER Action-Liste.
 4. Klicke im Manager auf **UlanziD100H.ReaperOSC jetzt generieren**.
 5. Richte in REAPER unter **Preferences > Control/OSC/web** ein OSC-Gerät mit der Datei `UlanziD100H` und Port `8000` ein.
-6. Starte die Python Bridge im Verzeichnis `bridge/`.
+6. Aktiviere im Manager unter **OSC & Bridge-Status** die Option **Bridge automatisch mit REAPER starten**, um die Python-Bridge vollautomatisch mit REAPER zu starten und zu beenden.
 
 ## Lokale Aktualisierung nach Code-Änderungen
 1. Führe `python reapack/build_local_index.py` aus.

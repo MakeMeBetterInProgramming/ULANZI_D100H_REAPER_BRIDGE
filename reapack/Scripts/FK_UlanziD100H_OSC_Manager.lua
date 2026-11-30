@@ -1,15 +1,15 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.0.4
--- Stand:     2026-11-28 15:43:33
+-- Version:   1.0.5
+-- Stand:     2026-11-28 15:51:20
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
 -- @author Frank Kuempel (FK)
--- @version 1.0.4
--- @changelog v1.0.4: Fix ImGui_SliderDouble fuer moderne ReaImGui-Versionen & Bereinigung von @provides zur Vermeidung von Scripts/Scripts Verschachtelung
+-- @version 1.0.5
+-- @changelog v1.0.5: Automatischer Start & Stopp der Python-OSC-Bridge mit REAPER (Autostart in __startup.lua, Live-Status, Prozess-Steuerung)
 -- @about
 --   # Ulanzi D100H OSC Manager
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
@@ -22,6 +22,7 @@
 --   - 1-Klick-Installation der passenden `.ReaperOSC`-Patterndatei im REAPER OSC-Verzeichnis
 --   - 1-Klick-Export der Tastaturbelegungstabelle für Ulanzi Studio (Ctrl+Alt+Shift+F13 bis F24)
 --   - Synchronisation mit der Python HID-zu-OSC Bridge (`config.json`)
+--   - Automatischer Start & Stopp der Python-OSC-Bridge via REAPER __startup.lua & Lifecycle-Skript
 --   - Vordefinierte Presets für Transport, Navigation, Mixing und Audio-Editing
 -- @provides
 --   [main] .
@@ -384,7 +385,11 @@ local state = {
   search_filter = "",
   selected_button_for_assign = 1,
   export_modal_open = false,
-  preset_selected = 0
+  preset_selected = 0,
+  bridge_script_path = "",
+  bridge_running = false,
+  bridge_pid = nil,
+  autostart_enabled = false
 }
 
 local function deep_copy(orig)
@@ -449,7 +454,7 @@ local function install_osc_pattern_file()
   local content = [[# ==============================================================================
 # Dateipfad: OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.0.4
+# Version:   1.0.5
 # Generiert: ]] .. os.date("%Y-%m-%d %H:%M:%S") .. [[
 # ==============================================================================
 
@@ -496,6 +501,198 @@ ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi
   state.status_msg = "UlanziD100H.ReaperOSC erfolgreich in OSC/ installiert!"
   state.status_color = 0x55FF55FF
   return true
+end
+
+-- ------------------------------------------------------------------------------
+-- Bridge-Prozess, PID-Tracking & Autostart Management
+-- ------------------------------------------------------------------------------
+local function auto_detect_bridge_path()
+  local saved_path = reaper.GetExtState("UlanziD100H_OSC", "BridgeScriptPath")
+  local function file_exists(p)
+    if not p or p == "" then return false end
+    local f = io.open(p, "r")
+    if f then f:close() return true end
+    return false
+  end
+
+  if saved_path and saved_path ~= "" and file_exists(saved_path) then
+    state.bridge_script_path = saved_path:gsub("\\", "/")
+    return state.bridge_script_path
+  end
+
+  local candidates = {
+    "f:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/bridge/bridge.py",
+    "F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/bridge/bridge.py",
+    reaper.GetResourcePath() .. "/Scripts/bridge/bridge.py",
+    reaper.GetResourcePath() .. "/Scripts/UlanziD100H/bridge/bridge.py"
+  }
+  local script_source = debug.getinfo(1, "S").source
+  if script_source and script_source:sub(1, 1) == "@" then
+    local this_dir = script_source:sub(2):match("^(.*)[/\\].*") or ""
+    table.insert(candidates, 1, this_dir .. "/../../bridge/bridge.py")
+    table.insert(candidates, 2, this_dir .. "/../bridge/bridge.py")
+    table.insert(candidates, 3, this_dir .. "/bridge/bridge.py")
+  end
+
+  for _, c in ipairs(candidates) do
+    if file_exists(c) then
+      local normalized = c:gsub("\\", "/")
+      state.bridge_script_path = normalized
+      reaper.SetExtState("UlanziD100H_OSC", "BridgeScriptPath", normalized, true)
+      return normalized
+    end
+  end
+
+  return nil
+end
+
+local function check_bridge_status()
+  state.bridge_running = false
+  state.bridge_pid = nil
+  if not state.bridge_script_path or state.bridge_script_path == "" then
+    return
+  end
+  local b_dir = state.bridge_script_path:match("^(.*)[/\\].*") or ""
+  local pid_file = b_dir ~= "" and (b_dir .. "/bridge.pid") or nil
+  if pid_file then
+    local f = io.open(pid_file, "r")
+    if f then
+      local txt = f:read("*a")
+      f:close()
+      local pid = tonumber(txt:match("%d+"))
+      if pid and pid > 0 then
+        local is_alive = false
+        if reaper.GetOS():match("Win") then
+          local res = os.execute('tasklist /FI "PID eq ' .. tostring(pid) .. '" 2>nul | findstr /I "' .. tostring(pid) .. '" >nul')
+          is_alive = (res == 0 or res == true)
+        else
+          local res = os.execute('kill -0 ' .. tostring(pid) .. ' 2>/dev/null')
+          is_alive = (res == 0 or res == true)
+        end
+        if is_alive then
+          state.bridge_running = true
+          state.bridge_pid = pid
+        end
+      end
+    end
+  end
+end
+
+local function start_bridge_manual()
+  if not state.bridge_script_path or state.bridge_script_path == "" then
+    auto_detect_bridge_path()
+  end
+  if not state.bridge_script_path or state.bridge_script_path == "" then
+    state.status_msg = "FEHLER: bridge.py Pfad nicht gefunden! Bitte manuell eintragen."
+    state.status_color = 0xFF5555FF
+    return
+  end
+
+  local is_win = (reaper.GetOS():match("Win") ~= nil)
+  local b_dir = state.bridge_script_path:match("^(.*)[/\\].*") or ""
+  local venv_py = is_win and (b_dir .. "/.venv/Scripts/pythonw.exe") or (b_dir .. "/.venv/bin/python3")
+  local f_test = io.open(venv_py, "r")
+  local py_exe
+  if f_test then
+    f_test:close()
+    py_exe = '"' .. venv_py .. '"'
+  else
+    py_exe = is_win and "pythonw" or "python3"
+  end
+
+  if is_win then
+    os.execute(string.format('start "" /b %s "%s" --auto-exit-with-reaper', py_exe, state.bridge_script_path))
+  else
+    os.execute(string.format('%s "%s" --auto-exit-with-reaper >/dev/null 2>&1 &', py_exe, state.bridge_script_path))
+  end
+  state.status_msg = "Bridge-Startbefehl gesendet. Prüfe Prozess-Status..."
+  state.status_color = 0x55FF55FF
+  check_bridge_status()
+end
+
+local function stop_bridge_manual()
+  check_bridge_status()
+  if state.bridge_running and state.bridge_pid then
+    if reaper.GetOS():match("Win") then
+      os.execute('taskkill /F /PID ' .. tostring(state.bridge_pid) .. ' >nul 2>&1')
+    else
+      os.execute('kill -9 ' .. tostring(state.bridge_pid) .. ' >/dev/null 2>&1')
+    end
+    state.status_msg = "Bridge (PID " .. tostring(state.bridge_pid) .. ") erfolgreich beendet."
+    state.status_color = 0xFFAA00FF
+  else
+    state.status_msg = "Keine aktive Bridge gefunden."
+    state.status_color = 0x888888FF
+  end
+  local b_dir = state.bridge_script_path and state.bridge_script_path:match("^(.*)[/\\].*") or ""
+  local pid_file = b_dir ~= "" and (b_dir .. "/bridge.pid") or nil
+  if pid_file then os.remove(pid_file) end
+  check_bridge_status()
+end
+
+local function check_autostart_status()
+  local startup_path = reaper.GetResourcePath() .. "/Scripts/__startup.lua"
+  local f = io.open(startup_path, "r")
+  if f then
+    local content = f:read("*a")
+    f:close()
+    state.autostart_enabled = content:find("Ulanzi D100H OSC Bridge Auto-Lifecycle", 1, true) ~= nil
+  else
+    state.autostart_enabled = false
+  end
+end
+
+local function set_autostart_enabled(enable)
+  local startup_path = reaper.GetResourcePath() .. "/Scripts/__startup.lua"
+  local content = ""
+  local f = io.open(startup_path, "r")
+  if f then
+    content = f:read("*a")
+    f:close()
+  end
+
+  local start_tag = "-- >>> Ulanzi D100H OSC Bridge Auto-Lifecycle (Start) >>>"
+  local end_tag = "-- <<< Ulanzi D100H OSC Bridge Auto-Lifecycle (End) <<<"
+
+  local s_idx = content:find(start_tag, 1, true)
+  local e_idx = content:find(end_tag, 1, true)
+  if s_idx and e_idx and e_idx > s_idx then
+    local before = content:sub(1, s_idx - 1)
+    local after = content:sub(e_idx + #end_tag)
+    content = before .. after
+  end
+
+  if enable then
+    local block = "\n" .. start_tag .. "\n" ..
+      '-- Automatischer Start der Ulanzi D100H OSC Bridge via Lifecycle-Skript\n' ..
+      'local _ulanzi_script = reaper.GetResourcePath() .. "/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua"\n' ..
+      'if reaper.file_exists and reaper.file_exists(_ulanzi_script) then\n' ..
+      '  dofile(_ulanzi_script)\n' ..
+      'elseif io.open(_ulanzi_script, "r") then\n' ..
+      '  local _f = io.open(_ulanzi_script, "r"); _f:close(); dofile(_ulanzi_script)\n' ..
+      'end\n' ..
+      end_tag .. "\n"
+    content = content .. block
+  end
+
+  content = content:gsub("\n\n\n+", "\n\n")
+
+  local out = io.open(startup_path, "w")
+  if out then
+    out:write(content)
+    out:close()
+    state.autostart_enabled = enable
+    if enable then
+      state.status_msg = "Autostart in __startup.lua aktiviert!"
+      state.status_color = 0x55FF55FF
+    else
+      state.status_msg = "Autostart in __startup.lua deaktiviert."
+      state.status_color = 0xFFAA00FF
+    end
+  else
+    state.status_msg = "FEHLER: Konnte __startup.lua nicht schreiben!"
+    state.status_color = 0xFF5555FF
+  end
 end
 
 -- Ermittle Action-Namen über REAPER API
@@ -633,6 +830,9 @@ end
 local ctx = reaper.ImGui_CreateContext("Ulanzi D100H OSC Manager")
 load_configuration()
 check_osc_file_status()
+auto_detect_bridge_path()
+check_bridge_status()
+check_autostart_status()
 
 local function apply_preset(idx)
   local preset = PRESETS[idx + 1]
@@ -653,7 +853,7 @@ end
 
 local function loop()
   reaper.ImGui_SetNextWindowSize(ctx, 760, 640, reaper.ImGui_Cond_FirstUseEver())
-  local visible, open = reaper.ImGui_Begin(ctx, "Ulanzi D100H OSC Manager v1.0.0", true)
+  local visible, open = reaper.ImGui_Begin(ctx, "Ulanzi D100H OSC Manager v1.0.5", true)
   
   if visible then
     -- Header & Status
@@ -830,6 +1030,63 @@ local function loop()
           state.status_color = 0x55FF55FF
         end
 
+        reaper.ImGui_Separator(ctx)
+        reaper.ImGui_Spacing(ctx)
+
+        reaper.ImGui_TextColored(ctx, 0x00FFCCFF, "[Python OSC-Bridge Prozess & Autostart]")
+
+        -- Bridge Pfad Eingabe & Suchen Button
+        local path_changed, path_new = reaper.ImGui_InputText(ctx, "Pfad zu bridge.py", state.bridge_script_path or "")
+        if path_changed then
+          state.bridge_script_path = path_new
+          reaper.SetExtState("UlanziD100H_OSC", "BridgeScriptPath", path_new, true)
+          check_bridge_status()
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, "Pfad suchen", 100, 24) then
+          local found = auto_detect_bridge_path()
+          if found then
+            state.status_msg = "Bridge-Pfad gefunden: " .. found
+            state.status_color = 0x55FF55FF
+            check_bridge_status()
+          else
+            state.status_msg = "bridge.py konnte nicht automatisch gefunden werden."
+            state.status_color = 0xFF5555FF
+          end
+        end
+
+        -- Bridge Statusanzeige
+        if state.bridge_running then
+          reaper.ImGui_TextColored(ctx, 0x55FF55FF, string.format("● Bridge-Status: LÄUFT AKTIV (PID %d)", state.bridge_pid or 0))
+        else
+          reaper.ImGui_TextColored(ctx, 0xFF8888FF, "○ Bridge-Status: GESTOPPT (Nicht aktiv)")
+        end
+
+        -- Steuerungs-Buttons
+        if reaper.ImGui_Button(ctx, "Bridge jetzt starten (Hintergrund)", 240, 28) then
+          start_bridge_manual()
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, "Bridge jetzt beenden", 160, 28) then
+          stop_bridge_manual()
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, "Status prüfen", 110, 28) then
+          check_bridge_status()
+        end
+
+        reaper.ImGui_Spacing(ctx)
+        -- Autostart Checkbox
+        local auto_chg, auto_val = reaper.ImGui_Checkbox(ctx, "Bridge automatisch mit REAPER starten (__startup.lua)", state.autostart_enabled)
+        if auto_chg then
+          set_autostart_enabled(auto_val)
+        end
+        if state.autostart_enabled then
+          reaper.ImGui_TextDisabled(ctx, "Aktiv: REAPER startet die Bridge beim Öffnen automatisch im Hintergrund.")
+        else
+          reaper.ImGui_TextDisabled(ctx, "Inaktiv: Bridge muss manuell oder über ein externes Skript gestartet werden.")
+        end
+
         reaper.ImGui_EndTabItem(ctx)
       end
 
@@ -841,7 +1098,7 @@ local function loop()
         reaper.ImGui_BulletText(ctx, "2. Öffne Preferences > Control/OSC/web > Add > Modus 'OSC (Open Sound Control)'.")
         reaper.ImGui_BulletText(ctx, "3. Wähle als Pattern-Konfiguration 'UlanziD100H' und stelle Port 8000 ein.")
         reaper.ImGui_BulletText(ctx, "4. Trage im Ulanzi Studio für jede Taste den entsprechenden F13-F24 Shortcut ein.")
-        reaper.ImGui_BulletText(ctx, "5. Starte die Bridge über 'start_bridge_windows.bat' (oder lautlos via VBS).")
+        reaper.ImGui_BulletText(ctx, "5. Aktiviere im Tab 'OSC & Bridge-Status' die Option 'Bridge automatisch mit REAPER starten' (oder starte sie manuell).")
         reaper.ImGui_BulletText(ctx, "6. Fertig! Sobald REAPER im Vordergrund ist, reagiert der D100H verzögerungsfrei.")
         reaper.ImGui_EndTabItem(ctx)
       end

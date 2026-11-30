@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: tests/verify_project.py
 # Zweck:     Projektweite Verifikationssuite für XML, JSON, Python & Lua
-# Version:   1.0.4
-# Stand:     2026-11-28 15:43:33
+# Version:   1.0.5
+# Stand:     2026-11-28 15:51:20
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -52,6 +52,7 @@ for json_file in ["bridge/config.json"]:
         print(f"[OK] {json_file}: Gültiges JSON.")
         print(f"  -> Netzwerk: Host {data['network']['reaper_ip']}, Port {data['network']['reaper_port']}")
         print(f"  -> Schwellenwerte: Fast <={data['acceleration']['fast_threshold_ms']}ms, Med <={data['acceleration']['medium_threshold_ms']}ms")
+        print(f"  -> Autostart / Auto-Exit: {data.get('behavior', {}).get('auto_exit_with_reaper')}")
         print(f"  -> Mappings vorhanden: {len(mappings)} Eingänge konfiguriert")
     except Exception as e:
         print(f"[FEHLER] {json_file}: {e}")
@@ -67,28 +68,32 @@ for py_file in ["bridge/bridge.py", "reapack/build_local_index.py"]:
         sys.exit(1)
 
 print("\n=== 4. LUA-STRUKTUR & REAPACK-HEADER ===")
-lua_file = "reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua"
-try:
-    with open(lua_file, "r", encoding="utf-8") as f:
-        lua_code = f.read()
-    
-    headers = ["@description", "@author", "@version", "@changelog", "@provides", "@about"]
-    for h in headers:
-        assert h in lua_code, f"Header {h} fehlt!"
-        print(f"[OK] ReaPack Header '{h}' gefunden.")
+lua_files = [
+    "reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua",
+    "reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua"
+]
+for lua_file in lua_files:
+    try:
+        with open(lua_file, "r", encoding="utf-8") as f:
+            lua_code = f.read()
+        
+        headers = ["@description", "@author", "@version", "@changelog", "@provides", "@about"]
+        for h in headers:
+            assert h in lua_code, f"Header {h} fehlt in {lua_file}!"
+            print(f"[OK] {lua_file}: ReaPack Header '{h}' gefunden.")
 
-    open_parens = lua_code.count("(")
-    close_parens = lua_code.count(")")
-    open_braces = lua_code.count("{")
-    close_braces = lua_code.count("}")
-    print(f"[OK] Klammer-Check: '(' = {open_parens}, ')' = {close_parens} | '{{' = {open_braces}, '}}' = {close_braces}")
-    assert open_parens == close_parens, "Unbalancierte runde Klammern!"
-    assert open_braces == close_braces, "Unbalancierte geschweifte Klammern!"
-    
-    print(f"[OK] {lua_file} Struktur- und Metadaten-Check bestanden ({len(lua_code.splitlines())} Zeilen).")
-except Exception as e:
-    print(f"[FEHLER] {lua_file}: {e}")
-    sys.exit(1)
+        open_parens = lua_code.count("(")
+        close_parens = lua_code.count(")")
+        open_braces = lua_code.count("{")
+        close_braces = lua_code.count("}")
+        print(f"[OK] {lua_file} Klammer-Check: '(' = {open_parens}, ')' = {close_parens} | '{{' = {open_braces}, '}}' = {close_braces}")
+        assert open_parens == close_parens, f"Unbalancierte runde Klammern in {lua_file}!"
+        assert open_braces == close_braces, f"Unbalancierte geschweifte Klammern in {lua_file}!"
+        
+        print(f"[OK] {lua_file} Struktur- und Metadaten-Check bestanden ({len(lua_code.splitlines())} Zeilen).")
+    except Exception as e:
+        print(f"[FEHLER] {lua_file}: {e}")
+        sys.exit(1)
 
 print("\n=== 5. OSC-PATTERNDATEI-CHECK ===")
 osc_file = "reapack/OSC/UlanziD100H.ReaperOSC"

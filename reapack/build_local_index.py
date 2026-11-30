@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
 # Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml (file:/// URIs)
-# Version:   1.0.4
-# Stand:     2026-11-28 15:43:33
+# Version:   1.0.5
+# Stand:     2026-11-28 15:51:20
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -36,8 +36,8 @@ def parse_reapack_header(file_path: str) -> dict:
     metadata = {
         "description": "",
         "author": "Frank Kuempel (FK)",
-        "version": "1.0.4",
-        "changelog": "v1.0.4: Fix ImGui_SliderDouble fuer moderne ReaImGui-Versionen & Bereinigung von @provides zur Vermeidung von Scripts/Scripts Verschachtelung",
+        "version": "1.0.5",
+        "changelog": "v1.0.5: Automatischer Start & Stopp der Python-OSC-Bridge mit REAPER (fensterlos via pythonw, PID-Tracking, atexit-Cleanup)",
         "about": "",
         "provides": []
     }
@@ -121,14 +121,16 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
                 main_src.set("file", file_name)
                 main_src.text = Path(full_path).resolve().as_uri()
 
-                # Zusätzliche Dateien (z.B. OSC-Patterndatei)
-                osc_file = "UlanziD100H.ReaperOSC"
-                osc_full_path = os.path.join(osc_dir, osc_file)
-                if os.path.exists(osc_full_path):
-                    data_src = ET.SubElement(ver_elem, "source")
-                    data_src.set("file", f"OSC/{osc_file}")
-                    data_src.set("type", "data")
-                    data_src.text = Path(osc_full_path).resolve().as_uri()
+                # Zusätzliche Dateien (z.B. OSC-Patterndatei nur für Packages die sie deklarieren)
+                provides_osc = any("[data]" in p or "OSC" in p for p in meta.get("provides", [])) or file_name == "FK_UlanziD100H_OSC_Manager.lua"
+                if provides_osc:
+                    osc_file = "UlanziD100H.ReaperOSC"
+                    osc_full_path = os.path.join(osc_dir, osc_file)
+                    if os.path.exists(osc_full_path):
+                        data_src = ET.SubElement(ver_elem, "source")
+                        data_src.set("file", f"OSC/{osc_file}")
+                        data_src.set("type", "data")
+                        data_src.text = Path(osc_full_path).resolve().as_uri()
 
     # Pretty-Print XML mit minidom
     raw_xml = ET.tostring(index_elem, encoding="utf-8")

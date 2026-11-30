@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: bridge/bridge.py
 # Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW
-# Version:   1.0.4
-# Stand:     2026-11-28 15:43:33
+# Version:   1.0.5
+# Stand:     2026-11-28 15:51:20
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -19,6 +19,7 @@ Besonderheiten:
 - Automatische Erkennung des REAPER-Vordergrundfensters (Focus Detection)
 - Dynamische Drehregler-Beschleunigungskurve (Δt-Messung zwischen Dreh-Impulsen)
 - Bidirektionale Kompatibilität zur REAPER Patterndatei UlanziD100H.ReaperOSC
+- REAPER-Lifecycle-Watchdog (--auto-exit-with-reaper / --parent-pid) mit PID-Lockfile
 """
 
 import sys
@@ -29,6 +30,7 @@ import signal
 import platform
 import argparse
 import threading
+import atexit
 from typing import Dict, Any, Optional
 
 # OSC Client Import
@@ -107,13 +109,20 @@ VK_MAP = {
 
 class UlanziOSCBridge:
     def __init__(self, config_path: str, host_override: Optional[str] = None, port_override: Optional[int] = None,
-                 test_mode: bool = False, verbose: bool = False):
+                 test_mode: bool = False, verbose: bool = False, auto_exit_with_reaper: bool = False,
+                 parent_pid: Optional[int] = None):
         self.config_path = config_path
         self.test_mode = test_mode
         self.verbose = verbose
+        self.auto_exit_with_reaper = auto_exit_with_reaper
+        self.parent_pid = parent_pid
         self.running = False
         self.hook_id = None
         self.last_rotary_time = 0.0
+
+        # PID-Dateipfad im selben Ordner wie das Skript
+        self.script_dir = os.path.dirname(os.path.abspath(__file__))
+        self.pid_file = os.path.join(self.script_dir, "bridge.pid")
 
         self.load_config()
 
@@ -130,6 +139,27 @@ class UlanziOSCBridge:
         except Exception as e:
             print(f"[FEHLER] OSC-Client konnte nicht initialisiert werden: {e}")
             sys.exit(1)
+
+        # PID-Datei schreiben und Exit-Hook registrieren
+        self.write_pid_file()
+        atexit.register(self.remove_pid_file)
+
+    def write_pid_file(self):
+        """Schreibt die eigene Prozess-ID in bridge.pid zur Prozessverwaltung."""
+        try:
+            with open(self.pid_file, "w", encoding="utf-8") as f:
+                f.write(str(os.getpid()))
+        except Exception as e:
+            if self.verbose:
+                print(f"[WARNUNG] Konnte PID-Datei nicht schreiben: {e}")
+
+    def remove_pid_file(self):
+        """Löscht die PID-Datei beim Beenden der Bridge."""
+        try:
+            if os.path.exists(self.pid_file):
+                os.remove(self.pid_file)
+        except Exception:
+            pass
 
     def load_config(self):
         """Lädt und validiert die Konfiguration aus config.json."""
@@ -154,6 +184,8 @@ class UlanziOSCBridge:
         self.require_reaper_focus = beh.get("require_reaper_focus", True)
         self.suppress_hotkeys = beh.get("suppress_hotkeys", True)
         self.use_native_windows_hook = beh.get("use_native_windows_hook", True)
+        if not self.auto_exit_with_reaper:
+            self.auto_exit_with_reaper = beh.get("auto_exit_with_reaper", False)
         if beh.get("debug_logging", False):
             self.verbose = True
 
@@ -208,6 +240,102 @@ class UlanziOSCBridge:
 
         return True
 
+    def is_reaper_process_alive(self) -> bool:
+        """Prüft, ob der REAPER-Prozess im Betriebssystem noch aktiv ausgeführt wird."""
+        # 1. Spezifische Parent-PID prüfen, falls übergeben
+        if self.parent_pid:
+            if IS_WINDOWS:
+                try:
+                    SYNCHRONIZE = 0x00100000
+                    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, False, int(self.parent_pid))
+                    if not handle:
+                        return False
+                    exit_code = wintypes.DWORD()
+                    kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+                    kernel32.CloseHandle(handle)
+                    return exit_code.value == 259  # STILL_ACTIVE = 259
+                except Exception:
+                    pass
+            else:
+                try:
+                    os.kill(int(self.parent_pid), 0)
+                    return True
+                except (OSError, ProcessLookupError):
+                    return False
+
+        # 2. Generischer Prozess-Check nach Name
+        if IS_WINDOWS:
+            try:
+                TH32CS_SNAPPROCESS = 0x00000002
+
+                class PROCESSENTRY32W(ctypes.Structure):
+                    _fields_ = [
+                        ('dwSize', wintypes.DWORD),
+                        ('cntUsage', wintypes.DWORD),
+                        ('th32ProcessID', wintypes.DWORD),
+                        ('th32DefaultHeapID', ctypes.c_void_p),
+                        ('th32ModuleID', wintypes.DWORD),
+                        ('cntThreads', wintypes.DWORD),
+                        ('th32ParentProcessID', wintypes.DWORD),
+                        ('pcPriClassBase', ctypes.c_long),
+                        ('dwFlags', wintypes.DWORD),
+                        ('szExeFile', ctypes.c_wchar * 260)
+                    ]
+
+                h_snap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+                if h_snap == -1 or not h_snap:
+                    return True
+                entry = PROCESSENTRY32W()
+                entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+                has_next = kernel32.Process32FirstW(h_snap, ctypes.byref(entry))
+                found = False
+                while has_next:
+                    if "reaper" in entry.szExeFile.lower():
+                        found = True
+                        break
+                    has_next = kernel32.Process32NextW(h_snap, ctypes.byref(entry))
+                kernel32.CloseHandle(h_snap)
+                return found
+            except Exception:
+                return True
+        else:
+            try:
+                import subprocess
+                res = subprocess.check_output(['pgrep', '-i', 'reaper'], stderr=subprocess.DEVNULL)
+                return len(res.strip()) > 0
+            except Exception:
+                return True
+
+    def start_watchdog(self):
+        """Startet einen Hintergrund-Watchdog, der die Bridge beendet, wenn REAPER schließt."""
+        if not (self.auto_exit_with_reaper or self.parent_pid):
+            return
+
+        def watchdog_loop():
+            if self.verbose:
+                print(f"[WATCHDOG] REAPER-Prozessüberwachung aktiv (Parent-PID: {self.parent_pid})...")
+            reaper_ever_seen = False
+
+            # Kurze Pause für den REAPER-Start
+            time.sleep(1.0)
+
+            while self.running:
+                is_alive = self.is_reaper_process_alive()
+                if is_alive:
+                    reaper_ever_seen = True
+                elif reaper_ever_seen:
+                    # Zweite Prüfung nach 600ms gegen kurzzeitige Abweichungen
+                    time.sleep(0.6)
+                    if not self.is_reaper_process_alive():
+                        print("\n[WATCHDOG] REAPER wurde beendet. Beende Ulanzi Bridge automatisch...")
+                        self.stop()
+                        break
+                time.sleep(2.0)
+
+        t = threading.Thread(target=watchdog_loop, daemon=True, name="ReaperWatchdog")
+        t.start()
+
     def calculate_acceleration(self) -> (float, str, float):
         """Berechnet dynamisch den Geschwindigkeitsmultiplikator anhand des Zeitintervalls Δt."""
         now = time.perf_counter()
@@ -260,7 +388,7 @@ class UlanziOSCBridge:
                 if self.verbose or self.test_mode:
                     print(f"[DIAL-ACTION] {input_key.upper()} ({tier}) -> {address} (Δt: {delta_ms:.1f}ms)")
         else:
-            # Button oder Dial Press
+            # Button oder Dial Press (unterstützt Trigger 1.0 oder Payload-Strings)
             address = mapping.get("osc_address", "/action/1007")
             raw_arg = mapping.get("osc_arg", 1.0)
             if isinstance(raw_arg, str):
@@ -319,12 +447,12 @@ class UlanziOSCBridge:
 
         print("[HOOK] Windows Hook erfolgreich aktiv. Drücke Strg+C zum Beenden.")
         self.running = True
+        self.start_watchdog()
 
         # Windows Message Pump
         msg = wintypes.MSG()
         try:
             while self.running:
-                # PeekMessage statt blockierendem GetMessage, um sauberen Exit zu gewährleisten
                 has_msg = user32.PeekMessageW(ctypes.byref(msg), 0, 0, 0, 1)  # PM_REMOVE = 1
                 if has_msg:
                     if msg.message == 0x0012:  # WM_QUIT
@@ -336,9 +464,7 @@ class UlanziOSCBridge:
         except KeyboardInterrupt:
             print("\n[STOP] Beende Bridge...")
         finally:
-            if self.hook_id:
-                user32.UnhookWindowsHookEx(self.hook_id)
-                print("[HOOK] Windows Hook ordnungsgemäß deinstalliert.")
+            self.stop()
 
     def run_pynput_listener(self):
         """Cross-Platform Listener unter Verwendung von pynput für macOS und Linux."""
@@ -352,7 +478,6 @@ class UlanziOSCBridge:
         print("[HOOK] Starte Cross-Platform pynput Keyboard Listener...")
         active_modifiers = set()
 
-        # Zuordnung von pynput Key zu F13-F24
         key_str_map = {
             keyboard.Key.f13: "dial_left",
             keyboard.Key.f14: "dial_right",
@@ -376,7 +501,6 @@ class UlanziOSCBridge:
             elif key in (keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r):
                 active_modifiers.add('shift')
 
-            # Prüfe, ob Ctrl, Alt und Shift aktiv sind
             if {'ctrl', 'alt', 'shift'}.issubset(active_modifiers):
                 if key in key_str_map:
                     if self.is_reaper_focused():
@@ -394,19 +518,44 @@ class UlanziOSCBridge:
                 active_modifiers.discard('shift')
 
         self.running = True
-        with keyboard.Listener(on_press=on_press, on_release=on_release) as listener:
-            print("[HOOK] pynput Listener aktiv. Drücke Strg+C zum Beenden.")
+        self.start_watchdog()
+        self._listener = keyboard.Listener(on_press=on_press, on_release=on_release)
+        self._listener.start()
+        print("[HOOK] pynput Listener aktiv. Drücke Strg+C zum Beenden.")
+        try:
+            while self.running:
+                time.sleep(0.1)
+        except KeyboardInterrupt:
+            print("\n[STOP] Beende Bridge...")
+        finally:
+            self.stop()
+
+    def stop(self):
+        """Beendet alle aktiven Hooks, Threads und löscht das PID-File."""
+        self.running = False
+        if IS_WINDOWS and self.hook_id:
             try:
-                listener.join()
-            except KeyboardInterrupt:
-                print("\n[STOP] Beende Bridge...")
+                user32.UnhookWindowsHookEx(self.hook_id)
+                self.hook_id = None
+                print("[HOOK] Windows Hook ordnungsgemäß deinstalliert.")
+            except Exception:
+                pass
+        self.remove_pid_file()
+        # Beenden erzwingen, falls noch Windows Message Loop wartet
+        if IS_WINDOWS:
+            try:
+                user32.PostQuitMessage(0)
+            except Exception:
+                pass
 
     def start(self):
         """Startet die Bridge passend zum Betriebssystem."""
         print("=" * 70)
-        print(" Ulanzi D100H OSC Bridge v1.0.0 für REAPER DAW")
+        print(" Ulanzi D100H OSC Bridge v1.0.5 für REAPER DAW")
         print(f" Ziel: {self.reaper_ip}:{self.reaper_port} | Fokus-Erkennung: {self.require_reaper_focus}")
-        print(f" Beschleunigung: Fast <= {self.fast_threshold_ms}ms ({self.fast_multiplier}x), Med <= {self.medium_threshold_ms}ms ({self.medium_multiplier}x)")
+        print(f" PID-Datei: {self.pid_file} (PID: {os.getpid()})")
+        if self.auto_exit_with_reaper or self.parent_pid:
+            print(f" Watchdog: Aktiviert (beendet Bridge automatisch mit REAPER)")
         print("=" * 70)
 
         if IS_WINDOWS and self.use_native_windows_hook:
@@ -423,6 +572,8 @@ def main():
     parser.add_argument("--port", type=int, default=None, help="REAPER OSC-Port überschreiben")
     parser.add_argument("-t", "--test", action="store_true", help="Testmodus (ignoriert Fokus, loggt alle Befehle)")
     parser.add_argument("-v", "--verbose", action="store_true", help="Detaillierte Ausgaben aktivieren")
+    parser.add_argument("--auto-exit-with-reaper", action="store_true", help="Beendet die Bridge automatisch, wenn REAPER schließt")
+    parser.add_argument("--parent-pid", type=int, default=None, help="Prozess-ID von REAPER zur Überwachung")
     args = parser.parse_args()
 
     # Sauberes Signal-Handling für Strg+C
@@ -439,7 +590,9 @@ def main():
         host_override=args.host,
         port_override=args.port,
         test_mode=args.test,
-        verbose=args.verbose
+        verbose=args.verbose,
+        auto_exit_with_reaper=args.auto_exit_with_reaper,
+        parent_pid=args.parent_pid
     )
     bridge.start()
 

@@ -87,11 +87,12 @@ Da REAPERs interne Lua-Laufzeitumgebung keine blockierungsfreien UDP-Sockets ber
 ```
 UlanziD100H_OSC_Bridge/
 ├── reapack/
-│   ├── index.xml                   # Lokale ReaPack Paket-Indexdatei (relative Pfade)
+│   ├── index.xml                   # Lokale ReaPack Paket-Indexdatei (file:/// URIs)
 │   ├── build_local_index.py        # Python-Skript zur lokalen Neugenerierung von index.xml
 │   ├── README.md                   # Paket-Dokumentation für ReaPack
 │   ├── Scripts/
-│   │   └── FK_UlanziD100H_OSC_Manager.lua  # ReaImGui GUI Dashboard & Profil-Generator
+│   │   ├── FK_UlanziD100H_OSC_Manager.lua          # ReaImGui GUI Dashboard & Profil-Generator
+│   │   └── FK_UlanziD100H_Bridge_AutoLifecycle.lua # Automatischer Hintergrund-Start & -Stopp mit REAPER
 │   └── OSC/
 │       └── UlanziD100H.ReaperOSC   # REAPER OSC-Musterdefinitionsdatei
 ├── bridge/
@@ -180,9 +181,30 @@ cd bridge
 pip install -r requirements.txt
 ```
 
-### Start-Optionen unter Windows
+### Start-Optionen
 
-#### A. Konsolen-Modus (zum Testen & Einrichten)
+#### ★ EMPFOHLEN: Vollautomatischer Start & Stopp mit REAPER (v1.0.5)
+Ab v1.0.5 muss die Bridge **nicht** mehr manuell gestartet werden!
+1. Öffne in REAPER das Skript `FK_UlanziD100H_OSC_Manager.lua`.
+2. Wechsle in den Tab **OSC & Bridge-Status**.
+3. Klicke auf **"Pfad suchen"** (oder trage den Pfad zur `bridge.py` ein).
+4. Setze das Häkchen bei **"Bridge automatisch mit REAPER starten (__startup.lua)"**.
+
+**Was passiert im Hintergrund?**
+- REAPER bindet das Hintergrundskript `FK_UlanziD100H_Bridge_AutoLifecycle.lua` in `<ResourcePath>/Scripts/__startup.lua` ein.
+- Beim Starten von REAPER startet das Skript die Bridge lautlos und fensterlos über `pythonw.exe` im Hintergrund.
+- Ein Lockfile (`bridge.pid`) verhindert versehentliche Doppelstarts.
+- Beim Beenden von REAPER ruft `reaper.atexit` sofort den sauberen Termination-Befehl für die Bridge auf.
+- Ein integrierter Watchdog-Thread in `bridge.py` (`--auto-exit-with-reaper`) überwacht zusätzlich den REAPER-Prozess und beendet die Bridge auch bei einem unerwarteten Absturz von REAPER zuverlässig.
+
+---
+
+### Manuelle Start-Optionen (Fallback & Debugging)
+
+#### A. Direkt aus dem OSC Manager
+Im Tab **OSC & Bridge-Status** stehen Buttons für **"Bridge jetzt starten (Hintergrund)"** und **"Bridge jetzt beenden"** inklusive Live-Status- und PID-Anzeige bereit.
+
+#### B. Konsolen-Modus unter Windows (zum Testen & Einrichten)
 Doppelklicke auf:
 ```text
 bridge/start_bridge_windows.bat

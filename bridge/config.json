@@ -8,6 +8,7 @@
     "require_reaper_focus": true,
     "suppress_hotkeys": true,
     "use_native_windows_hook": true,
+    "auto_exit_with_reaper": true,
     "debug_logging": false
   },
   "acceleration": {

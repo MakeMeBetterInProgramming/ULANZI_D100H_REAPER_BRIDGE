@@ -2,16 +2,25 @@
 <!-- ==============================================================================
      Dateipfad: reapack/index.xml
      Zweck:     Lokaler ReaPack Offline-Repository-Index mit file:/// URIs
-     Generiert: 2026-11-28 15:46:09
+     Generiert: 2026-11-28 15:59:54
      ============================================================================== -->
-<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128144608">
+<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128145954">
   <category name="Scripts">
+    <reapack name="FK_UlanziD100H_Bridge_AutoLifecycle.lua" type="script" desc="Ulanzi D100H OSC Bridge Background Auto-Lifecycle (Auto-Start / Auto-Stop)">
+      <metadata>
+        <description>Ulanzi D100H OSC Bridge Background Auto-Lifecycle (Auto-Start / Auto-Stop)</description>
+      </metadata>
+      <version name="1.0.5" author="Frank Kuempel (FK)" time="2026-11-28T14:59:54Z">
+        <changelog>v1.0.5: Automatischer Start &amp; Stopp der Python-OSC-Bridge mit REAPER (fensterlos via pythonw, PID-Tracking, atexit-Cleanup)</changelog>
+        <source main="main" file="FK_UlanziD100H_Bridge_AutoLifecycle.lua">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua</source>
+      </version>
+    </reapack>
     <reapack name="FK_UlanziD100H_OSC_Manager.lua" type="script" desc="Ulanzi D100H OSC Manager">
       <metadata>
         <description>Ulanzi D100H OSC Manager</description>
       </metadata>
-      <version name="1.0.4" author="Frank Kuempel (FK)" time="2026-11-28T14:46:08Z">
-        <changelog>v1.0.4: Fix ImGui_SliderDouble fuer moderne ReaImGui-Versionen &amp; Bereinigung von @provides zur Vermeidung von Scripts/Scripts Verschachtelung</changelog>
+      <version name="1.0.5" author="Frank Kuempel (FK)" time="2026-11-28T14:59:54Z">
+        <changelog>v1.0.5: Automatischer Start &amp; Stopp der Python-OSC-Bridge mit REAPER (Autostart in __startup.lua, Live-Status, Prozess-Steuerung)</changelog>
         <source main="main" file="FK_UlanziD100H_OSC_Manager.lua">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
         <source file="OSC/UlanziD100H.ReaperOSC" type="data">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/OSC/UlanziD100H.ReaperOSC</source>
       </version>
