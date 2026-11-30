@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: bridge/bridge.py
 # Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW
-# Version:   1.0.2
-# Stand:     2026-11-28 13:42:15
+# Version:   1.0.3
+# Stand:     2026-11-28 13:49:03
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
