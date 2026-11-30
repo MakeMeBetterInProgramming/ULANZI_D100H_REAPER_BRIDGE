@@ -4,7 +4,7 @@
     "version": "1.1.0",
     "device": "Ulanzi D100H",
     "generator": "FK_UlanziD100H_Profile_Generator",
-    "timestamp": "2026-11-28 16:27:35",
+    "timestamp": "2026-11-28 17:19:43",
     "author": "Frank Kuempel (FK)",
     "license": "MIT",
     "description": "Vollständige 26-Eingänge Hotkey-Matrix für den Ulanzi D100H Hardware-Controller (Dial + 7 Tasten mit Single/Double/Triple Press)"

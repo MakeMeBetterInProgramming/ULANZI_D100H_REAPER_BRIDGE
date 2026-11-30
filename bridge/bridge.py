@@ -2,21 +2,22 @@
 # ==============================================================================
 # Dateipfad: bridge/bridge.py
 # Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW
-# Version:   1.1.0
-# Stand:     2026-11-28 16:15:00
+# Version:   1.1.1
+# Stand:     2026-11-28 17:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
-Ulanzi D100H OSC Bridge
-========================
-Fängt globale Tastatur-Shortcuts (Ctrl+Alt+Shift+F13 bis F24) des Ulanzi D100H
-ab und transformiert sie in echtzeitfähige, beschleunigte OSC-Pakete für REAPER.
+Ulanzi D100H OSC Bridge (v1.1.1)
+================================
+Fängt globale Tastatur-Shortcuts (26 Eingänge: Dial + Single/Double/Triple Press)
+des Ulanzi D100H ab und transformiert sie in echtzeitfähige OSC-Pakete für REAPER.
 
-Besonderheiten:
+Besonderheiten (v1.1.1):
+- Robuste Prozess-Fokus-Erkennung via GetWindowThreadProcessId & QueryFullProcessImageNameW
+  (unterstützt alle REAPER-Unterfenster wie ReaImGui, Mixer, FX Chain, Floating Windows)
 - Windows Native Hook (WH_KEYBOARD_LL) mit 100%iger Hotkey-Unterdrückung (kein Beep/Chime)
 - Cross-Platform Fallback via pynput für macOS und Linux
-- Automatische Erkennung des REAPER-Vordergrundfensters (Focus Detection)
 - Dynamische Drehregler-Beschleunigungskurve (Δt-Messung zwischen Dreh-Impulsen)
 - Bidirektionale Kompatibilität zur REAPER Patterndatei UlanziD100H.ReaperOSC
 - REAPER-Lifecycle-Watchdog (--auto-exit-with-reaper / --parent-pid) mit PID-Lockfile
@@ -32,6 +33,11 @@ import argparse
 import threading
 import atexit
 from typing import Dict, Any, Optional
+
+try:
+    import psutil
+except ImportError:
+    psutil = None
 
 # OSC Client Import
 try:
@@ -204,7 +210,12 @@ class UlanziOSCBridge:
         self.mappings: Dict[str, Any] = self.config.get("mappings", {})
 
     def is_reaper_focused(self) -> bool:
-        """Prüft zuverlässig, ob REAPER aktuell das aktive Vordergrundfenster ist."""
+        """
+        Prüft zuverlässig, ob REAPER aktuell das aktive Vordergrundfenster ist.
+        Unter Windows wird primär der Prozessname (reaper.exe) des Vordergrundfensters
+        via GetWindowThreadProcessId + QueryFullProcessImageNameW (bzw. psutil) ermittelt,
+        damit auch ReaImGui-Fenster, Mixer, FX-Fenster etc. als REAPER erkannt werden.
+        """
         if not self.require_reaper_focus or self.test_mode:
             return True
 
@@ -213,13 +224,46 @@ class UlanziOSCBridge:
                 hwnd = user32.GetForegroundWindow()
                 if not hwnd:
                     return False
+
+                # 1. Prozess-ID des Vordergrundfensters ermitteln
+                fg_pid = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(fg_pid))
+                pid_val = fg_pid.value
+
+                if pid_val > 0:
+                    # A. Schneller Check über psutil falls verfügbar
+                    if psutil is not None:
+                        try:
+                            proc_name = psutil.Process(pid_val).name().lower()
+                            if "reaper" in proc_name:
+                                return True
+                        except Exception:
+                            pass
+
+                    # B. Robuste Win32 API-Abfrage über QueryFullProcessImageNameW
+                    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                    h_proc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid_val)
+                    if h_proc:
+                        try:
+                            buf_size = wintypes.DWORD(1024)
+                            buf = ctypes.create_unicode_buffer(1024)
+                            if kernel32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(buf_size)):
+                                image_path = buf.value.lower()
+                                if "reaper" in image_path:
+                                    return True
+                        finally:
+                            kernel32.CloseHandle(h_proc)
+
+                # C. Fallback: Fenstertitel prüfen
                 length = user32.GetWindowTextLengthW(hwnd)
-                if length == 0:
-                    return False
-                buff = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(hwnd, buff, length + 1)
-                title = buff.value.lower()
-                return "reaper" in title
+                if length > 0:
+                    buff = ctypes.create_unicode_buffer(length + 1)
+                    user32.GetWindowTextW(hwnd, buff, length + 1)
+                    title = buff.value.lower()
+                    if "reaper" in title:
+                        return True
+
+                return False
             except Exception:
                 return True
 
@@ -634,7 +678,7 @@ class UlanziOSCBridge:
     def start(self):
         """Startet die Bridge passend zum Betriebssystem."""
         print("=" * 70)
-        print(" Ulanzi D100H OSC Bridge v1.1.0 für REAPER DAW")
+        print(" Ulanzi D100H OSC Bridge v1.1.1 für REAPER DAW")
         print(f" Ziel: {self.reaper_ip}:{self.reaper_port} | Fokus-Erkennung: {self.require_reaper_focus}")
         print(f" Modus: 26 Eingänge (5 Dial + 7 Single + 7 Double + 7 Triple Press)")
         print(f" PID-Datei: {self.pid_file} (PID: {os.getpid()})")

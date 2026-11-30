@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: bridge/requirements.txt
 # Zweck:     Python-Abhängigkeiten für die Ulanzi D100H OSC Bridge
-# Version:   1.1.0
-# Stand:     2026-11-28 16:15:00
+# Version:   1.1.1
+# Stand:     2026-11-28 17:15:00
 # Autor:     Frank Kuempel (FK)
 # ==============================================================================
 python-osc>=1.8.3

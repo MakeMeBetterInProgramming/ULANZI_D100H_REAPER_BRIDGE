@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
 # Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml (file:/// URIs)
-# Version:   1.1.0
-# Stand:     2026-11-28 16:15:00
+# Version:   1.1.1
+# Stand:     2026-11-28 17:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -36,8 +36,8 @@ def parse_reapack_header(file_path: str) -> dict:
     metadata = {
         "description": "",
         "author": "Frank Kuempel (FK)",
-        "version": "1.1.0",
-        "changelog": "v1.1.0: 3-fach-Tastenbelegung (Single/Double/Triple Press für 26 Eingänge) & Ulanzi-Studio-Profil-Generator",
+        "version": "1.1.1",
+        "changelog": "v1.1.1: Robuster Prozessstart mit explizitem cwd, absoluter pythonw-Erkennung, verwaister PID-Bereinigung & Unterfenster-Fokus-Erkennung",
         "about": "",
         "provides": []
     }

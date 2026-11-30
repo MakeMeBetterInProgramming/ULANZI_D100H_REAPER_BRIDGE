@@ -1,15 +1,15 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.1.0
--- Stand:     2026-11-28 16:15:00
+-- Version:   1.1.1
+-- Stand:     2026-11-28 17:15:00
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
 -- @author Frank Kuempel (FK)
--- @version 1.1.0
--- @changelog v1.1.0: 3-fach-Tastenbelegung (Single/Double/Triple Press für alle 7 Tasten = 21 Befehle + 5 Dial-Aktionen) & Ulanzi-Studio-Profil-Generator
+-- @version 1.1.1
+-- @changelog v1.1.1: Robuster Bridge-Start/Neustart-Button, Diagnose-Log, exakte __startup.lua-Registrierung & pythonw-Pfadeingabe
 -- @about
 --   # Ulanzi D100H OSC Manager
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
@@ -528,6 +528,10 @@ local state = {
   export_modal_open = false,
   preset_selected = 0,
   bridge_script_path = "",
+  python_path = "",
+  bridge_last_cmd = "",
+  bridge_last_status = "",
+  bridge_last_log = "",
   bridge_running = false,
   bridge_pid = nil,
   autostart_enabled = false
@@ -659,17 +663,85 @@ end
 -- ------------------------------------------------------------------------------
 -- Bridge-Prozess, PID-Tracking & Autostart Management
 -- ------------------------------------------------------------------------------
-local function auto_detect_bridge_path()
-  local saved_path = reaper.GetExtState("UlanziD100H_OSC", "BridgeScriptPath")
-  local function file_exists(p)
-    if not p or p == "" then return false end
-    local f = io.open(p, "r")
-    if f then f:close() return true end
-    return false
+local function normalize_path(path)
+  if not path then return "" end
+  return path:gsub("\\", "/")
+end
+
+local function file_exists(p)
+  if not p or p == "" then return false end
+  local f = io.open(p, "r")
+  if f then f:close() return true end
+  return false
+end
+
+local function get_directory(path)
+  if not path then return "" end
+  return path:match("^(.*)[/\\].*") or ""
+end
+
+local function find_pythonw_executable(bridge_dir)
+  local custom = reaper.GetExtState("UlanziD100H_OSC", "PythonPath")
+  if custom and custom ~= "" and file_exists(custom) then
+    return normalize_path(custom)
   end
 
+  local is_win = (reaper.GetOS():match("Win") ~= nil)
+  if not is_win then
+    local venv_py = bridge_dir and (bridge_dir .. "/.venv/bin/python3") or ""
+    if file_exists(venv_py) then return normalize_path(venv_py) end
+    return "python3"
+  end
+
+  local venv_py = bridge_dir and (bridge_dir .. "/.venv/Scripts/pythonw.exe") or ""
+  if file_exists(venv_py) then return normalize_path(venv_py) end
+
+  local handle = io.popen('where pythonw.exe 2>nul')
+  if handle then
+    local out = handle:read("*l")
+    handle:close()
+    if out and out ~= "" and file_exists(out) then
+      local norm = normalize_path(out)
+      reaper.SetExtState("UlanziD100H_OSC", "PythonPath", norm, true)
+      return norm
+    end
+  end
+
+  local handle_pyw = io.popen('where pyw.exe 2>nul')
+  if handle_pyw then
+    local out = handle_pyw:read("*l")
+    handle_pyw:close()
+    if out and out ~= "" and file_exists(out) then
+      local norm = normalize_path(out)
+      reaper.SetExtState("UlanziD100H_OSC", "PythonPath", norm, true)
+      return norm
+    end
+  end
+
+  local standard_py = {
+    "C:/Python314/pythonw.exe",
+    "C:/Python313/pythonw.exe",
+    "C:/Python312/pythonw.exe",
+    "C:/Python311/pythonw.exe",
+    "C:/Python310/pythonw.exe",
+    "C:/Program Files/Python314/pythonw.exe",
+    "C:/Program Files/Python313/pythonw.exe",
+    "C:/Program Files/Python312/pythonw.exe"
+  }
+  for _, p in ipairs(standard_py) do
+    if file_exists(p) then
+      reaper.SetExtState("UlanziD100H_OSC", "PythonPath", p, true)
+      return p
+    end
+  end
+
+  return "pythonw"
+end
+
+local function auto_detect_bridge_path()
+  local saved_path = reaper.GetExtState("UlanziD100H_OSC", "BridgeScriptPath")
   if saved_path and saved_path ~= "" and file_exists(saved_path) then
-    state.bridge_script_path = saved_path:gsub("\\", "/")
+    state.bridge_script_path = normalize_path(saved_path)
     return state.bridge_script_path
   end
 
@@ -681,7 +753,7 @@ local function auto_detect_bridge_path()
   }
   local script_source = debug.getinfo(1, "S").source
   if script_source and script_source:sub(1, 1) == "@" then
-    local this_dir = script_source:sub(2):match("^(.*)[/\\].*") or ""
+    local this_dir = get_directory(script_source:sub(2))
     table.insert(candidates, 1, this_dir .. "/../../bridge/bridge.py")
     table.insert(candidates, 2, this_dir .. "/../bridge/bridge.py")
     table.insert(candidates, 3, this_dir .. "/bridge/bridge.py")
@@ -689,7 +761,7 @@ local function auto_detect_bridge_path()
 
   for _, c in ipairs(candidates) do
     if file_exists(c) then
-      local normalized = c:gsub("\\", "/")
+      local normalized = normalize_path(c)
       state.bridge_script_path = normalized
       reaper.SetExtState("UlanziD100H_OSC", "BridgeScriptPath", normalized, true)
       return normalized
@@ -699,72 +771,152 @@ local function auto_detect_bridge_path()
   return nil
 end
 
+local function is_process_alive(pid)
+  if not pid or pid <= 0 then return false end
+  if reaper.GetOS():match("Win") then
+    local cmd = 'tasklist /FI "PID eq ' .. tostring(pid) .. '" 2>nul | findstr /I "' .. tostring(pid) .. '" >nul'
+    local res = os.execute(cmd)
+    return (res == 0 or res == true)
+  else
+    local cmd = 'kill -0 ' .. tostring(pid) .. ' 2>/dev/null'
+    local res = os.execute(cmd)
+    return (res == 0 or res == true)
+  end
+end
+
 local function check_bridge_status()
   state.bridge_running = false
   state.bridge_pid = nil
+
+  if not state.bridge_script_path or state.bridge_script_path == "" then
+    auto_detect_bridge_path()
+  end
+  state.python_path = reaper.GetExtState("UlanziD100H_OSC", "PythonPath")
+  state.bridge_last_cmd = reaper.GetExtState("UlanziD100H_OSC", "BridgeLastCmd")
+  state.bridge_last_status = reaper.GetExtState("UlanziD100H_OSC", "BridgeLastStatus")
+  state.bridge_last_log = reaper.GetExtState("UlanziD100H_OSC", "BridgeLastLog")
+
   if not state.bridge_script_path or state.bridge_script_path == "" then
     return
   end
-  local b_dir = state.bridge_script_path:match("^(.*)[/\\].*") or ""
+
+  local b_dir = get_directory(state.bridge_script_path)
   local pid_file = b_dir ~= "" and (b_dir .. "/bridge.pid") or nil
-  if pid_file then
+  if pid_file and file_exists(pid_file) then
     local f = io.open(pid_file, "r")
     if f then
       local txt = f:read("*a")
       f:close()
       local pid = tonumber(txt:match("%d+"))
       if pid and pid > 0 then
-        local is_alive = false
-        if reaper.GetOS():match("Win") then
-          local res = os.execute('tasklist /FI "PID eq ' .. tostring(pid) .. '" 2>nul | findstr /I "' .. tostring(pid) .. '" >nul')
-          is_alive = (res == 0 or res == true)
-        else
-          local res = os.execute('kill -0 ' .. tostring(pid) .. ' 2>/dev/null')
-          is_alive = (res == 0 or res == true)
-        end
-        if is_alive then
+        if is_process_alive(pid) then
           state.bridge_running = true
           state.bridge_pid = pid
+        else
+          -- Verwaiste PID-Datei bereinigen
+          os.remove(pid_file)
         end
       end
     end
   end
+
+  if not state.bridge_running then
+    local ext_pid = tonumber(reaper.GetExtState("UlanziD100H_OSC", "BridgePid"))
+    if ext_pid and ext_pid > 0 and is_process_alive(ext_pid) then
+      state.bridge_running = true
+      state.bridge_pid = ext_pid
+    end
+  end
 end
 
-local function start_bridge_manual()
+local function start_bridge_manual(force_restart)
   if not state.bridge_script_path or state.bridge_script_path == "" then
     auto_detect_bridge_path()
   end
-  if not state.bridge_script_path or state.bridge_script_path == "" then
+  if not state.bridge_script_path or state.bridge_script_path == "" or not file_exists(state.bridge_script_path) then
     state.status_msg = "FEHLER: bridge.py Pfad nicht gefunden! Bitte manuell eintragen."
     state.status_color = 0xFF5555FF
-    return
+    return false
+  end
+
+  local b_dir = get_directory(state.bridge_script_path)
+  local pid_file = b_dir ~= "" and (b_dir .. "/bridge.pid") or nil
+
+  check_bridge_status()
+  if state.bridge_running and state.bridge_pid then
+    if force_restart then
+      if reaper.GetOS():match("Win") then
+        os.execute('taskkill /F /PID ' .. tostring(state.bridge_pid) .. ' >nul 2>&1')
+      else
+        os.execute('kill -9 ' .. tostring(state.bridge_pid) .. ' >/dev/null 2>&1')
+      end
+      if pid_file and file_exists(pid_file) then os.remove(pid_file) end
+    else
+      state.status_msg = string.format("Bridge läuft bereits aktiv (PID %d).", state.bridge_pid)
+      state.status_color = 0x55FF55FF
+      return true
+    end
+  elseif pid_file and file_exists(pid_file) then
+    os.remove(pid_file)
   end
 
   local is_win = (reaper.GetOS():match("Win") ~= nil)
-  local b_dir = state.bridge_script_path:match("^(.*)[/\\].*") or ""
-  local venv_py = is_win and (b_dir .. "/.venv/Scripts/pythonw.exe") or (b_dir .. "/.venv/bin/python3")
-  local f_test = io.open(venv_py, "r")
-  local py_exe
-  if f_test then
-    f_test:close()
-    py_exe = '"' .. venv_py .. '"'
+  local py_exe = find_pythonw_executable(b_dir)
+  state.python_path = py_exe
+  reaper.SetExtState("UlanziD100H_OSC", "PythonPath", py_exe, true)
+
+  local launch_cmd = ""
+  if is_win then
+    local win_bridge_dir = b_dir:gsub("/", "\\")
+    local win_bridge_script = state.bridge_script_path:gsub("/", "\\")
+    local win_py = py_exe:gsub("/", "\\")
+    if win_py:find(" ") then
+      launch_cmd = string.format('cmd.exe /c "cd /d "%s" && start "" /B "%s" "%s" --auto-exit-with-reaper"', win_bridge_dir, win_py, win_bridge_script)
+    else
+      launch_cmd = string.format('cmd.exe /c "cd /d "%s" && start "" /B %s "%s" --auto-exit-with-reaper"', win_bridge_dir, win_py, win_bridge_script)
+    end
   else
-    py_exe = is_win and "pythonw" or "python3"
+    launch_cmd = string.format('cd "%s" && %s "%s" --auto-exit-with-reaper >/dev/null 2>&1 &', b_dir, py_exe, state.bridge_script_path)
   end
 
-  if is_win then
-    os.execute(string.format('start "" /b %s "%s" --auto-exit-with-reaper', py_exe, state.bridge_script_path))
-  else
-    os.execute(string.format('%s "%s" --auto-exit-with-reaper >/dev/null 2>&1 &', py_exe, state.bridge_script_path))
+  state.bridge_last_cmd = launch_cmd
+  reaper.SetExtState("UlanziD100H_OSC", "BridgeLastCmd", launch_cmd, true)
+  local log_line = string.format("[%s] Startbefehl: %s", os.date("%Y-%m-%d %H:%M:%S"), launch_cmd)
+  state.bridge_last_log = log_line
+  reaper.SetExtState("UlanziD100H_OSC", "BridgeLastLog", log_line, true)
+
+  if b_dir ~= "" then
+    local lf = io.open(b_dir .. "/bridge_autostart.log", "a")
+    if lf then lf:write(log_line .. "\n") lf:close() end
   end
-  state.status_msg = "Bridge-Startbefehl gesendet. Prüfe Prozess-Status..."
-  state.status_color = 0x55FF55FF
-  check_bridge_status()
+
+  os.execute(launch_cmd)
+
+  -- Warten auf PID
+  local start_time = os.clock()
+  while (os.clock() - start_time) < 0.6 do
+    check_bridge_status()
+    if state.bridge_running then break end
+  end
+
+  if state.bridge_running and state.bridge_pid then
+    reaper.SetExtState("UlanziD100H_OSC", "BridgePid", tostring(state.bridge_pid), true)
+    reaper.SetExtState("UlanziD100H_OSC", "BridgeLastStatus", string.format("Aktiv (PID %d)", state.bridge_pid), true)
+    state.status_msg = string.format("Bridge erfolgreich gestartet! (PID %d)", state.bridge_pid)
+    state.status_color = 0x55FF55FF
+  else
+    reaper.SetExtState("UlanziD100H_OSC", "BridgeLastStatus", "Startbefehl gesendet (Prüfung ausstehend)", true)
+    state.status_msg = "Bridge-Startbefehl gesendet. Prüfe Status..."
+    state.status_color = 0xFFAA00FF
+  end
+  return true
 end
 
 local function stop_bridge_manual()
   check_bridge_status()
+  local b_dir = state.bridge_script_path and get_directory(state.bridge_script_path) or ""
+  local pid_file = b_dir ~= "" and (b_dir .. "/bridge.pid") or nil
+
   if state.bridge_running and state.bridge_pid then
     if reaper.GetOS():match("Win") then
       os.execute('taskkill /F /PID ' .. tostring(state.bridge_pid) .. ' >nul 2>&1')
@@ -773,14 +925,35 @@ local function stop_bridge_manual()
     end
     state.status_msg = "Bridge (PID " .. tostring(state.bridge_pid) .. ") erfolgreich beendet."
     state.status_color = 0xFFAA00FF
+    reaper.SetExtState("UlanziD100H_OSC", "BridgeLastStatus", "Gestoppt", true)
   else
     state.status_msg = "Keine aktive Bridge gefunden."
     state.status_color = 0x888888FF
   end
-  local b_dir = state.bridge_script_path and state.bridge_script_path:match("^(.*)[/\\].*") or ""
-  local pid_file = b_dir ~= "" and (b_dir .. "/bridge.pid") or nil
-  if pid_file then os.remove(pid_file) end
+
+  if pid_file and file_exists(pid_file) then os.remove(pid_file) end
+  reaper.SetExtState("UlanziD100H_OSC", "BridgePid", "", true)
   check_bridge_status()
+end
+
+local function find_lifecycle_script_path()
+  local src = debug.getinfo(1, "S").source
+  if src and src:sub(1, 1) == "@" then
+    local d = get_directory(src:sub(2))
+    local p = d .. "/FK_UlanziD100H_Bridge_AutoLifecycle.lua"
+    if file_exists(p) then return normalize_path(p) end
+  end
+
+  local cand = {
+    reaper.GetResourcePath() .. "/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua",
+    reaper.GetResourcePath() .. "/Scripts/UlanziD100H/FK_UlanziD100H_Bridge_AutoLifecycle.lua",
+    "f:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua",
+    "F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua"
+  }
+  for _, c in ipairs(cand) do
+    if file_exists(c) then return normalize_path(c) end
+  end
+  return normalize_path(reaper.GetResourcePath() .. "/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua")
 end
 
 local function check_autostart_status()
@@ -807,23 +980,37 @@ local function set_autostart_enabled(enable)
   local start_tag = "-- >>> Ulanzi D100H OSC Bridge Auto-Lifecycle (Start) >>>"
   local end_tag = "-- <<< Ulanzi D100H OSC Bridge Auto-Lifecycle (End) <<<"
 
+  -- Bestehenden Block restlos entfernen
   local s_idx = content:find(start_tag, 1, true)
   local e_idx = content:find(end_tag, 1, true)
-  if s_idx and e_idx and e_idx > s_idx then
+  while s_idx and e_idx and e_idx > s_idx do
     local before = content:sub(1, s_idx - 1)
     local after = content:sub(e_idx + #end_tag)
     content = before .. after
+    s_idx = content:find(start_tag, 1, true)
+    e_idx = content:find(end_tag, 1, true)
   end
 
+  -- Auch einzelne Rogue-Zeilen mit Lifecycle-Skript-Pfad bereinigen
+  local lines = {}
+  for line in content:gmatch("[^\r\n]+") do
+    if not line:find("FK_UlanziD100H_Bridge_AutoLifecycle.lua", 1, true) then
+      table.insert(lines, line)
+    end
+  end
+  content = table.concat(lines, "\n")
+
   if enable then
+    local actual_script = find_lifecycle_script_path()
     local block = "\n" .. start_tag .. "\n" ..
       '-- Automatischer Start der Ulanzi D100H OSC Bridge via Lifecycle-Skript\n' ..
-      'local _ulanzi_script = reaper.GetResourcePath() .. "/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua"\n' ..
-      'if reaper.file_exists and reaper.file_exists(_ulanzi_script) then\n' ..
-      '  dofile(_ulanzi_script)\n' ..
-      'elseif io.open(_ulanzi_script, "r") then\n' ..
-      '  local _f = io.open(_ulanzi_script, "r"); _f:close(); dofile(_ulanzi_script)\n' ..
+      'local _ulanzi_script = "' .. actual_script .. '"\n' ..
+      'if not (reaper.file_exists and reaper.file_exists(_ulanzi_script)) then\n' ..
+      '  local _alt = reaper.GetResourcePath() .. "/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua"\n' ..
+      '  if reaper.file_exists and reaper.file_exists(_alt) then _ulanzi_script = _alt end\n' ..
       'end\n' ..
+      'local _f = io.open(_ulanzi_script, "r")\n' ..
+      'if _f then _f:close(); dofile(_ulanzi_script) end\n' ..
       end_tag .. "\n"
     content = content .. block
   end
@@ -1288,6 +1475,24 @@ local function loop()
           end
         end
 
+        -- PythonW Pfad Eingabe & Suchen Button
+        local py_changed, py_new = reaper.ImGui_InputText(ctx, "Pfad zu pythonw.exe", state.python_path or "")
+        if py_changed then
+          state.python_path = py_new
+          reaper.SetExtState("UlanziD100H_OSC", "PythonPath", py_new, true)
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, "Python suchen", 100, 24) then
+          local b_dir = state.bridge_script_path and get_directory(state.bridge_script_path) or ""
+          local found_py = find_pythonw_executable(b_dir)
+          if found_py then
+            state.python_path = found_py
+            reaper.SetExtState("UlanziD100H_OSC", "PythonPath", found_py, true)
+            state.status_msg = "pythonw gefunden: " .. found_py
+            state.status_color = 0x55FF55FF
+          end
+        end
+
         -- Bridge Statusanzeige
         if state.bridge_running then
           reaper.ImGui_TextColored(ctx, 0x55FF55FF, string.format("● Bridge-Status: LÄUFT AKTIV (PID %d)", state.bridge_pid or 0))
@@ -1296,8 +1501,8 @@ local function loop()
         end
 
         -- Steuerungs-Buttons
-        if reaper.ImGui_Button(ctx, "Bridge jetzt starten (Hintergrund)", 240, 28) then
-          start_bridge_manual()
+        if reaper.ImGui_Button(ctx, "Bridge jetzt starten / neu starten", 250, 28) then
+          start_bridge_manual(true)
         end
         reaper.ImGui_SameLine(ctx)
         if reaper.ImGui_Button(ctx, "Bridge jetzt beenden", 160, 28) then
@@ -1307,6 +1512,14 @@ local function loop()
         if reaper.ImGui_Button(ctx, "Status prüfen", 110, 28) then
           check_bridge_status()
         end
+
+        -- Diagnose-Anzeige
+        reaper.ImGui_Spacing(ctx)
+        reaper.ImGui_TextColored(ctx, 0xBBBBBBFF, "Diagnose & Startbefehl:")
+        local cmd_display = (state.bridge_last_cmd and state.bridge_last_cmd ~= "") and state.bridge_last_cmd or "(Noch kein Startbefehl abgesetzt)"
+        reaper.ImGui_InputText(ctx, "##last_cmd", cmd_display, reaper.ImGui_InputTextFlags_ReadOnly())
+        local diag_msg = (state.bridge_last_log and state.bridge_last_log ~= "") and state.bridge_last_log or (state.bridge_last_status or "Keine Meldung")
+        reaper.ImGui_TextDisabled(ctx, "Status: " .. diag_msg)
 
         reaper.ImGui_Spacing(ctx)
         -- Autostart Checkbox

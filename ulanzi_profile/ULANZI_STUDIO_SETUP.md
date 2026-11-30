@@ -2,7 +2,7 @@
 
 > **Gerät:** Ulanzi D100H (Endlos-Drehregler mit Push + 7 Hardware-Tasten)  
 > **Protokoll:** HID-zu-OSC Bridge (`bridge.py`) -> Cockos REAPER DAW  
-> **Stand:** 2026-11-28 16:27:35 | Version: 1.1.0  
+> **Stand:** 2026-11-28 17:19:43 | Version: 1.1.0  
 > **Autor:** Frank Kuempel (FK)
 
 Dieses Dokument enthält die exakten Tastenkombinationen für alle **26 Hardware-Funktionen** des Ulanzi D100H.

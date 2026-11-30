@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: ulanzi_profile/generate_ulanzi_profile.py
 # Zweck:     Generator für Ulanzi-Studio-Profile & Einrichtungsdokumentation (v1.1.0)
-# Version:   1.1.0
-# Stand:     2026-11-28 16:15:00
+# Version:   1.1.1
+# Stand:     2026-11-28 17:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================

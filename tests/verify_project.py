@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: tests/verify_project.py
 # Zweck:     Projektweite Verifikationssuite für XML, JSON, Python & Lua
-# Version:   1.1.0
-# Stand:     2026-11-28 16:15:00
+# Version:   1.1.1
+# Stand:     2026-11-28 17:15:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================

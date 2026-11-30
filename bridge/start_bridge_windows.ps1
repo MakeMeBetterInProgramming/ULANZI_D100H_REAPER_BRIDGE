@@ -2,8 +2,8 @@
 .SYNOPSIS
     Dateipfad: bridge/start_bridge_windows.ps1
     Zweck:     PowerShell Management- & Startskript für Ulanzi D100H OSC Bridge
-    Version:   1.1.0
-    Stand:     2026-11-28 16:15:00
+    Version:   1.1.1
+    Stand:     2026-11-28 17:15:00
     Autor:     Frank Kuempel (FK)
 .DESCRIPTION
     Unterstützt interaktiven Start, Hintergrund-Modus (-Background),
