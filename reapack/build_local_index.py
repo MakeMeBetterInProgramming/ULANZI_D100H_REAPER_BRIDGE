@@ -1,44 +1,45 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
-# Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml (file:/// URIs)
-# Version:   1.1.1
-# Stand:     2026-11-28 17:15:00
+# Zweck:     GitHub-ReaPack-Index-Generator für ./index.xml (Raw-GitHub-URLs)
+# Version:   1.6.0
+# Stand:     2026-11-30 17:22:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
-ReaPack Local Index Generator
-==============================
-Erstellt oder aktualisiert eine 100% offline- und dateisystem-kompatible index.xml
-für ReaPack ohne externe Abhängigkeiten (nur Python Standardbibliothek).
+ReaPack GitHub Index Generator (v1.6.0)
+=======================================
+Erstellt die ReaPack-Repository-Datei `./index.xml` direkt im Root-Verzeichnis
+des Repositories mit allen `<source>`-URLs auf:
+  https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/
 
 Verhalten:
-- Durchsucht das Verzeichnis `Scripts/` nach Lua-Dateien.
-- Parst die ReaPack-Metadatenheader (@description, @author, @version, @changelog, @provides, @about).
-- Generiert für alle <source>-Tags vollständige file:///-URIs mit absoluten Vorwärts-Slashes,
-  damit ReaPacks interne libcurl-Engine lokale Dateien direkt und fehlerfrei laden kann
-  (behebt libcurl Error 6 'Could not resolve host').
-- Aktualisiert sowohl `reapack/index.xml` als auch den Root-Mirror `index.xml`.
+- Parst die ReaPack-Metadatenheader (@description, @author, @version, @changelog, @provides)
+  aus `reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua` (und ggf. weiteren eigenständigen Skripten).
+- Löst alle `@provides`-Einträge (inkl. Lua-Hilfsskripte, `UlanziD100H.ReaperOSC` und Bridge-Dateien
+  `bridge/bridge.py`, `bridge/config.json`, `bridge/requirements.txt`) konfliktfrei auf.
+- Schreibt `./index.xml` direkt in das Projekt-Root-Verzeichnis.
 """
 
 import os
 import re
-import sys
 from pathlib import Path
 from datetime import datetime, timezone
 import xml.etree.ElementTree as ET
 import xml.dom.minidom as minidom
 
+GITHUB_RAW_BASE = "https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/"
+REPO_NAME = "Ulanzi D100H OSC Bridge"
+
 
 def parse_reapack_header(file_path: str) -> dict:
-    """Parst die ReaPack-Metadaten aus den Kopfzeilen einer Datei."""
+    """Parst die ReaPack-Metadaten inklusive mehrzeiligem @provides-Block aus einer Lua-Datei."""
     metadata = {
         "description": "",
         "author": "Frank Kuempel (FK)",
-        "version": "1.1.1",
-        "changelog": "v1.1.1: Robuster Prozessstart mit explizitem cwd, absoluter pythonw-Erkennung, verwaister PID-Bereinigung & Unterfenster-Fokus-Erkennung",
-        "about": "",
+        "version": "1.6.0",
+        "changelog": "v1.6.0: macOS-Support, GitHub-ReaPack-Migration & zweisprachige Benutzeroberfläche (DE/EN)",
         "provides": []
     }
 
@@ -46,9 +47,10 @@ def parse_reapack_header(file_path: str) -> dict:
         return metadata
 
     with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-        content = f.read()
+        lines = f.read().splitlines()
 
-    # Regex für Standardheader
+    content = "\n".join(lines)
+
     desc_match = re.search(r"--\s*@description\s+(.+)", content)
     if desc_match:
         metadata["description"] = desc_match.group(1).strip()
@@ -65,21 +67,65 @@ def parse_reapack_header(file_path: str) -> dict:
     if changelog_match:
         metadata["changelog"] = changelog_match.group(1).strip()
 
-    # Provides extrahieren
-    for line in content.splitlines():
-        prov_match = re.match(r"--\s*@provides\s+(.+)", line)
-        if prov_match:
-            metadata["provides"].append(prov_match.group(1).strip())
+    in_provides = False
+    for line in lines:
+        if re.match(r"^--\s*@provides\s*(.*)$", line):
+            in_provides = True
+            inline = re.match(r"^--\s*@provides\s+(.+)$", line)
+            if inline:
+                metadata["provides"].append(inline.group(1).strip())
+            continue
+        if in_provides:
+            if re.match(r"^--\s*@\w+", line) or not line.startswith("--"):
+                in_provides = False
+                continue
+            entry = line[2:].strip()
+            if entry:
+                metadata["provides"].append(entry)
 
     return metadata
 
 
-def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge (Local)") -> str:
-    """Erstellt den XML-Inhalt für die ReaPack index.xml mit absoluten file:/// URIs."""
-    scripts_dir = os.path.join(reapack_dir, "Scripts")
-    osc_dir = os.path.join(reapack_dir, "OSC")
+def parse_provide_entry(entry: str, script_path: Path, project_root: Path):
+    """Löst einen einzelnen @provides-Eintrag in (kind, target_file, raw_url, abs_path) auf."""
+    kind = "nomain"
+    rest = entry.strip()
+    m = re.match(r"^\[([^\]]+)\]\s+(.+)$", rest)
+    if m:
+        kind = m.group(1).strip().lower()
+        rest = m.group(2).strip()
 
-    # Erstelle Root-Element
+    # Optionales Ziel hinter '>' unterstützen
+    if ">" in rest:
+        src_part, dst_part = [p.strip() for p in rest.split(">", 1)]
+    else:
+        src_part, dst_part = rest, None
+
+    if src_part == ".":
+        abs_path = script_path.resolve()
+        target_file = dst_part or script_path.name
+    else:
+        abs_path = (script_path.parent / src_part).resolve()
+        if dst_part:
+            target_file = dst_part
+        else:
+            rel_from_root = abs_path.relative_to(project_root.resolve()).as_posix()
+            if rel_from_root.startswith("reapack/Scripts/"):
+                target_file = rel_from_root[len("reapack/Scripts/"):]
+            elif rel_from_root.startswith("reapack/"):
+                target_file = rel_from_root[len("reapack/"):]
+            else:
+                target_file = rel_from_root
+
+    repo_rel = abs_path.relative_to(project_root.resolve()).as_posix()
+    raw_url = GITHUB_RAW_BASE + repo_rel
+    return kind, target_file, raw_url, abs_path
+
+
+def build_index_xml(project_root: Path, repo_name: str = REPO_NAME) -> str:
+    """Erstellt den XML-Inhalt für ./index.xml mit GitHub-Raw-URLs."""
+    scripts_dir = project_root / "reapack" / "Scripts"
+
     index_elem = ET.Element("index")
     index_elem.set("version", "1")
     index_elem.set("name", repo_name)
@@ -88,56 +134,55 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
     category_elem = ET.SubElement(index_elem, "category")
     category_elem.set("name", "Scripts")
 
-    # Finde alle .lua Skripte in Scripts/
-    if os.path.exists(scripts_dir):
-        for file_name in sorted(os.listdir(scripts_dir)):
-            if file_name.endswith(".lua"):
-                full_path = os.path.join(scripts_dir, file_name)
-                meta = parse_reapack_header(full_path)
+    if scripts_dir.exists():
+        lua_files = sorted(scripts_dir.glob("*.lua"))
+        # Hauptskript zuerst verarbeiten, damit von ihm bereitgestellte Hilfsskripte nicht doppelt erscheinen
+        main_first = sorted(lua_files, key=lambda p: (0 if p.name == "FK_UlanziD100H_OSC_Manager.lua" else 1, p.name))
+        claimed_scripts = set()
 
-                reapack_elem = ET.SubElement(category_elem, "reapack")
-                reapack_elem.set("name", file_name)
-                reapack_elem.set("type", "script")
-                reapack_elem.set("desc", meta["description"] or file_name)
+        for script_path in main_first:
+            if script_path.resolve() in claimed_scripts:
+                continue
 
-                # Metadata Tag
-                meta_elem = ET.SubElement(reapack_elem, "metadata")
-                desc_elem = ET.SubElement(meta_elem, "description")
-                desc_elem.text = meta["description"] or file_name
+            meta = parse_reapack_header(str(script_path))
+            reapack_elem = ET.SubElement(category_elem, "reapack")
+            reapack_elem.set("name", script_path.name)
+            reapack_elem.set("type", "script")
+            reapack_elem.set("desc", meta["description"] or script_path.name)
 
-                # Version Tag mit aktuellem Zeitstempel
-                ver_elem = ET.SubElement(reapack_elem, "version")
-                ver_elem.set("name", meta["version"])
-                ver_elem.set("author", meta["author"])
-                ver_elem.set("time", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            meta_elem = ET.SubElement(reapack_elem, "metadata")
+            desc_elem = ET.SubElement(meta_elem, "description")
+            desc_elem.text = meta["description"] or script_path.name
 
-                # Changelog
-                change_elem = ET.SubElement(ver_elem, "changelog")
-                change_elem.text = meta["changelog"]
+            ver_elem = ET.SubElement(reapack_elem, "version")
+            ver_elem.set("name", meta["version"])
+            ver_elem.set("author", meta["author"])
+            ver_elem.set("time", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
 
-                # Main Lua Skript Source (Absolute file:/// URI für libcurl)
-                main_src = ET.SubElement(ver_elem, "source")
-                main_src.set("main", "main")
-                main_src.set("file", file_name)
-                main_src.text = Path(full_path).resolve().as_uri()
+            change_elem = ET.SubElement(ver_elem, "changelog")
+            change_elem.text = meta["changelog"]
 
-                # Zusätzliche Dateien (z.B. OSC-Patterndatei nur für Packages die sie deklarieren)
-                provides_osc = any("[data]" in p or "OSC" in p for p in meta.get("provides", [])) or file_name == "FK_UlanziD100H_OSC_Manager.lua"
-                if provides_osc:
-                    osc_file = "UlanziD100H.ReaperOSC"
-                    osc_full_path = os.path.join(osc_dir, osc_file)
-                    if os.path.exists(osc_full_path):
-                        data_src = ET.SubElement(ver_elem, "source")
-                        data_src.set("file", f"OSC/{osc_file}")
-                        data_src.set("type", "data")
-                        data_src.text = Path(osc_full_path).resolve().as_uri()
+            provides = meta.get("provides") or ["[main] ."]
+            for entry in provides:
+                kind, target_file, raw_url, abs_path = parse_provide_entry(entry, script_path, project_root)
+                if not abs_path.exists():
+                    raise FileNotFoundError(f"In @provides referenzierte Datei fehlt: {abs_path}")
 
-    # Pretty-Print XML mit minidom
+                src_elem = ET.SubElement(ver_elem, "source")
+                if kind == "main":
+                    src_elem.set("main", "main")
+                elif kind == "data":
+                    src_elem.set("type", "data")
+                src_elem.set("file", target_file)
+                src_elem.text = raw_url
+
+                if abs_path.suffix.lower() == ".lua":
+                    claimed_scripts.add(abs_path)
+
     raw_xml = ET.tostring(index_elem, encoding="utf-8")
     parsed = minidom.parseString(raw_xml)
     pretty_xml = parsed.toprettyxml(indent="  ", encoding="utf-8").decode("utf-8")
 
-    # Sauberen XML-Header sicherstellen
     lines = pretty_xml.splitlines()
     if lines and lines[0].startswith("<?xml"):
         header = lines[0]
@@ -147,8 +192,11 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
         body = pretty_xml
 
     comment_header = f"""<!-- ==============================================================================
-     Dateipfad: reapack/index.xml
-     Zweck:     Lokaler ReaPack Offline-Repository-Index mit file:/// URIs
+     Dateipfad: index.xml
+     Zweck:     Offizieller GitHub-ReaPack-Repository-Index für Ulanzi D100H OSC Bridge
+     Version:   1.6.0
+     Stand:     2026-11-30 17:22:00
+     Autor:     Frank Kuempel (FK)
      Generiert: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
      ============================================================================== -->\n"""
 
@@ -156,34 +204,24 @@ def build_index_xml(reapack_dir: str, repo_name: str = "Ulanzi D100H OSC Bridge 
 
 
 def main():
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    project_root = os.path.dirname(script_dir) if os.path.basename(script_dir) == "reapack" else script_dir
-    reapack_dir = os.path.join(project_root, "reapack") if os.path.basename(script_dir) != "reapack" else script_dir
+    script_dir = Path(__file__).resolve().parent
+    project_root = script_dir.parent if script_dir.name == "reapack" else script_dir
 
-    print("=" * 70)
-    print(" ReaPack Offline Index Generator (file:/// URIs)")
-    print(f" Ziel-Verzeichnis: {reapack_dir}")
-    print("=" * 70)
+    print("=" * 72)
+    print(" ReaPack GitHub Index Generator (v1.6.0)")
+    print(f" Projekt-Root: {project_root}")
+    print(f" Raw-Basis-URL: {GITHUB_RAW_BASE}")
+    print("=" * 72)
 
-    xml_content = build_index_xml(reapack_dir)
+    xml_content = build_index_xml(project_root)
 
-    # 1. Schreibe reapack/index.xml
-    target_reapack_xml = os.path.join(reapack_dir, "index.xml")
-    with open(target_reapack_xml, "w", encoding="utf-8") as f:
+    target_root_xml = project_root / "index.xml"
+    with open(target_root_xml, "w", encoding="utf-8", newline="\n") as f:
         f.write(xml_content)
-    print(f"[OK] index.xml erfolgreich erstellt: {target_reapack_xml}")
-
-    # 2. Schreibe Root Mirror index.xml
-    target_root_xml = os.path.join(project_root, "index.xml")
-    with open(target_root_xml, "w", encoding="utf-8") as f:
-        f.write(xml_content)
-    print(f"[OK] Root-Mirror index.xml erfolgreich aktualisiert: {target_root_xml}")
-
-    print("\n[FERTIG] Lokale ReaPack index.xml mit file:/// URIs ist bereit!")
-    print("Du kannst das Repository in REAPER nun importieren über:")
-    print("  ReaPack > Manage repositories > Import/export > Import repositories...")
-    print(f"  URL / Pfad: {Path(target_reapack_xml).resolve().as_uri()}")
-    print("=" * 70)
+    print(f"[OK] Root index.xml erfolgreich erstellt: {target_root_xml}")
+    print("\nReaPack Import-URL:")
+    print(f"  {GITHUB_RAW_BASE}index.xml")
+    print("=" * 72)
 
 
 if __name__ == "__main__":

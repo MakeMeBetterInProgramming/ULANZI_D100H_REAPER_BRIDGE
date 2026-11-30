@@ -1,17 +1,21 @@
+# Bridge Runtime
+bridge/bridge.pid
+*.pid
+*.log
+
 # Python
 __pycache__/
+*.pyc
 *.py[cod]
 *$py.class
-*.log
-*.pid
 .venv/
-env/
 venv/
+env/
+
+# macOS
+.DS_Store
 
 # Windows
 Thumbs.db
 ehthumbs.db
 Desktop.ini
-
-# macOS
-.DS_Store

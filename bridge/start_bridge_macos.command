@@ -2,8 +2,8 @@
 # ==============================================================================
 # Dateipfad: bridge/start_bridge_macos.command
 # Zweck:     Start-Skript für die Ulanzi D100H OSC Bridge unter macOS
-# Version:   1.1.1
-# Stand:     2026-11-28 17:15:00
+# Version:   1.2.0
+# Stand:     2026-11-28 17:35:00
 # Autor:     Frank Kuempel (FK)
 # ==============================================================================
 

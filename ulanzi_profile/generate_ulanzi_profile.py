@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # Dateipfad: ulanzi_profile/generate_ulanzi_profile.py
-# Zweck:     Generator für Ulanzi-Studio-Profile & Einrichtungsdokumentation (v1.1.0)
-# Version:   1.1.1
-# Stand:     2026-11-28 17:15:00
+# Zweck:     Generator für Ulanzi-Studio-Profile & Einrichtungsdokumentation (v1.4.0)
+# Version:   1.4.0
+# Stand:     2026-11-29 15:18:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
-Ulanzi Studio Profile Generator (v1.1.0)
+Ulanzi Studio Profile Generator (v1.4.0)
 ========================================
 Erstellt ein vollständiges, importierbares Profil sowie die Einrichtungs-
 Dokumentation für den Ulanzi D100H Hardware-Controller zur Steuerung von REAPER.
@@ -117,7 +117,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F18",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F18",
-        "osc_address": "/ulanzi/button/1/single",
+        "osc_address": "/ulanzi/button/single/1",
         "osc_value": 1.0,
         "reaper_action": "1007 (Transport: Play)",
         "desc": "Wiedergabe starten"
@@ -131,7 +131,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F19",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F19",
-        "osc_address": "/ulanzi/button/2/single",
+        "osc_address": "/ulanzi/button/single/2",
         "osc_value": 1.0,
         "reaper_action": "1016 (Transport: Stop)",
         "desc": "Wiedergabe stoppen"
@@ -145,7 +145,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F20",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F20",
-        "osc_address": "/ulanzi/button/3/single",
+        "osc_address": "/ulanzi/button/single/3",
         "osc_value": 1.0,
         "reaper_action": "1013 (Transport: Record)",
         "desc": "Aufnahme starten"
@@ -159,7 +159,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F21",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F21",
-        "osc_address": "/ulanzi/button/4/single",
+        "osc_address": "/ulanzi/button/single/4",
         "osc_value": 1.0,
         "reaper_action": "40364 (Options: Toggle metronome)",
         "desc": "Metronom ein/ausschalten"
@@ -173,7 +173,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F22",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F22",
-        "osc_address": "/ulanzi/button/5/single",
+        "osc_address": "/ulanzi/button/single/5",
         "osc_value": 1.0,
         "reaper_action": "40757 (Item: Split items at edit cursor)",
         "desc": "Item am Edit-Cursor schneiden"
@@ -187,7 +187,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F23",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F23",
-        "osc_address": "/ulanzi/button/6/single",
+        "osc_address": "/ulanzi/button/single/6",
         "osc_value": 1.0,
         "reaper_action": "40029 (Edit: Undo)",
         "desc": "Rückgängig"
@@ -201,7 +201,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Alt + Shift + F24",
         "modifiers": ["ctrl", "alt", "shift"],
         "key": "F24",
-        "osc_address": "/ulanzi/button/7/single",
+        "osc_address": "/ulanzi/button/single/7",
         "osc_value": 1.0,
         "reaper_action": "40030 (Edit: Redo)",
         "desc": "Wiederholen"
@@ -217,7 +217,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F13",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F13",
-        "osc_address": "/ulanzi/button/1/double",
+        "osc_address": "/ulanzi/button/double/1",
         "osc_value": 1.0,
         "reaper_action": "40042 (Transport: Go to start of project)",
         "desc": "Zum Projektanfang springen"
@@ -231,7 +231,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F14",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F14",
-        "osc_address": "/ulanzi/button/2/double",
+        "osc_address": "/ulanzi/button/double/2",
         "osc_value": 1.0,
         "reaper_action": "40043 (Transport: Go to end of project)",
         "desc": "Zum Projektende springen"
@@ -245,7 +245,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F15",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F15",
-        "osc_address": "/ulanzi/button/3/double",
+        "osc_address": "/ulanzi/button/double/3",
         "osc_value": 1.0,
         "reaper_action": "1068 (Options: Toggle repeat loop)",
         "desc": "Loop-Wiedergabe ein/ausschalten"
@@ -259,7 +259,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F16",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F16",
-        "osc_address": "/ulanzi/button/4/double",
+        "osc_address": "/ulanzi/button/double/4",
         "osc_value": 1.0,
         "reaper_action": "40157 (Markers: Insert marker at current position)",
         "desc": "Marker an Cursor-Position setzen"
@@ -273,7 +273,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F17",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F17",
-        "osc_address": "/ulanzi/button/5/double",
+        "osc_address": "/ulanzi/button/double/5",
         "osc_value": 1.0,
         "reaper_action": "40612 (Item: Set item start to edit cursor)",
         "desc": "Item-Start an Cursor anpassen (Trim left)"
@@ -287,7 +287,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F18",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F18",
-        "osc_address": "/ulanzi/button/6/double",
+        "osc_address": "/ulanzi/button/double/6",
         "osc_value": 1.0,
         "reaper_action": "40286 (Track: Go to previous track)",
         "desc": "Vorherigen Track auswählen"
@@ -301,7 +301,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Ctrl + Shift + Win + F19",
         "modifiers": ["ctrl", "shift", "win"],
         "key": "F19",
-        "osc_address": "/ulanzi/button/7/double",
+        "osc_address": "/ulanzi/button/double/7",
         "osc_value": 1.0,
         "reaper_action": "40285 (Track: Go to next track)",
         "desc": "Nächsten Track auswählen"
@@ -317,7 +317,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F13",
         "modifiers": ["alt", "shift", "win"],
         "key": "F13",
-        "osc_address": "/ulanzi/button/1/triple",
+        "osc_address": "/ulanzi/button/triple/1",
         "osc_value": 1.0,
         "reaper_action": "6 (Track: Toggle mute for selected tracks)",
         "desc": "Mute für gewählte Tracks umschalten"
@@ -331,7 +331,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F14",
         "modifiers": ["alt", "shift", "win"],
         "key": "F14",
-        "osc_address": "/ulanzi/button/2/triple",
+        "osc_address": "/ulanzi/button/triple/2",
         "osc_value": 1.0,
         "reaper_action": "7 (Track: Toggle solo for selected tracks)",
         "desc": "Solo für gewählte Tracks umschalten"
@@ -345,7 +345,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F15",
         "modifiers": ["alt", "shift", "win"],
         "key": "F15",
-        "osc_address": "/ulanzi/button/3/triple",
+        "osc_address": "/ulanzi/button/triple/3",
         "osc_value": 1.0,
         "reaper_action": "9 (Track: Toggle record arm for selected tracks)",
         "desc": "Aufnahmebereitschaft (RecArm) umschalten"
@@ -359,7 +359,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F16",
         "modifiers": ["alt", "shift", "win"],
         "key": "F16",
-        "osc_address": "/ulanzi/button/4/triple",
+        "osc_address": "/ulanzi/button/triple/4",
         "osc_value": 1.0,
         "reaper_action": "40293 (Track: View FX chain for current track)",
         "desc": "FX-Kette des aktuellen Tracks öffnen"
@@ -373,7 +373,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F17",
         "modifiers": ["alt", "shift", "win"],
         "key": "F17",
-        "osc_address": "/ulanzi/button/5/triple",
+        "osc_address": "/ulanzi/button/triple/5",
         "osc_value": 1.0,
         "reaper_action": "40006 (Item: Remove items)",
         "desc": "Ausgewählte Items löschen"
@@ -387,7 +387,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F18",
         "modifiers": ["alt", "shift", "win"],
         "key": "F18",
-        "osc_address": "/ulanzi/button/6/triple",
+        "osc_address": "/ulanzi/button/triple/6",
         "osc_value": 1.0,
         "reaper_action": "1011 (View: Zoom out horizontal)",
         "desc": "Horizontal herauszoomen"
@@ -401,7 +401,7 @@ MAPPINGS_26 = [
         "hotkey_str": "Alt + Shift + Win + F19",
         "modifiers": ["alt", "shift", "win"],
         "key": "F19",
-        "osc_address": "/ulanzi/button/7/triple",
+        "osc_address": "/ulanzi/button/triple/7",
         "osc_value": 1.0,
         "reaper_action": "1012 (View: Zoom in horizontal)",
         "desc": "Horizontal hineinzoomen"
@@ -414,7 +414,7 @@ def generate_standard_json_profile(output_path: str):
     profile_data = {
         "profileInfo": {
             "name": "REAPER DAW Controller",
-            "version": "1.1.0",
+            "version": "1.2.1",
             "device": "Ulanzi D100H",
             "generator": "FK_UlanziD100H_Profile_Generator",
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -435,11 +435,11 @@ def generate_standard_json_profile(output_path: str):
 def generate_markdown_setup_guide(output_path: str):
     """Erstellt eine umfassende Markdown-Referenztabelle für Ulanzi Studio."""
     lines = [
-        "# Ulanzi Studio Setup & Shortcut-Referenz für Ulanzi D100H (v1.1.0)",
+        "# Ulanzi Studio Setup & Shortcut-Referenz für Ulanzi D100H (v1.2.1)",
         "",
         "> **Gerät:** Ulanzi D100H (Endlos-Drehregler mit Push + 7 Hardware-Tasten)  ",
         "> **Protokoll:** HID-zu-OSC Bridge (`bridge.py`) -> Cockos REAPER DAW  ",
-        f"> **Stand:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Version: 1.1.0  ",
+        f"> **Stand:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Version: 1.2.1  ",
         "> **Autor:** Frank Kuempel (FK)",
         "",
         "Dieses Dokument enthält die exakten Tastenkombinationen für alle **26 Hardware-Funktionen** des Ulanzi D100H.",
@@ -762,7 +762,7 @@ def process_template_if_present(profile_dir: str):
                     template_data = json.load(f)
 
                 if isinstance(template_data, dict):
-                    template_data["profileName"] = "REAPER D100H (v1.1.0)"
+                    template_data["profileName"] = "REAPER D100H (v1.2.1)"
                     template_data["reaperMappings"] = MAPPINGS_26
 
                 with open(out_file, "w", encoding="utf-8") as f:
@@ -777,7 +777,7 @@ def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
 
     print("=" * 70)
-    print(" Ulanzi D100H Studio Profile Generator (v1.1.0)")
+    print(" Ulanzi D100H Studio Profile Generator (v1.4.0)")
     print(f" Zielverzeichnis: {script_dir}")
     print("=" * 70)
 

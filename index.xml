@@ -1,28 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ==============================================================================
-     Dateipfad: reapack/index.xml
-     Zweck:     Lokaler ReaPack Offline-Repository-Index mit file:/// URIs
-     Generiert: 2026-11-28 17:19:43
+     Dateipfad: index.xml
+     Zweck:     Offizieller GitHub-ReaPack-Repository-Index für Ulanzi D100H OSC Bridge
+     Version:   1.6.0
+     Stand:     2026-11-30 17:22:00
+     Autor:     Frank Kuempel (FK)
+     Generiert: 2026-11-30 17:31:06
      ============================================================================== -->
-<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128161942">
+<index version="1" name="Ulanzi D100H OSC Bridge" commit="20261130163106">
   <category name="Scripts">
-    <reapack name="FK_UlanziD100H_Bridge_AutoLifecycle.lua" type="script" desc="Ulanzi D100H OSC Bridge Background Auto-Lifecycle (Auto-Start / Auto-Stop)">
-      <metadata>
-        <description>Ulanzi D100H OSC Bridge Background Auto-Lifecycle (Auto-Start / Auto-Stop)</description>
-      </metadata>
-      <version name="1.1.1" author="Frank Kuempel (FK)" time="2026-11-28T16:19:42Z">
-        <changelog>v1.1.1: Robuster Prozessstart mit explizitem cwd, absoluter pythonw-Erkennung, verwaisten PID-Bereinigung &amp; Diagnose-Logging</changelog>
-        <source main="main" file="FK_UlanziD100H_Bridge_AutoLifecycle.lua">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua</source>
-      </version>
-    </reapack>
     <reapack name="FK_UlanziD100H_OSC_Manager.lua" type="script" desc="Ulanzi D100H OSC Manager">
       <metadata>
         <description>Ulanzi D100H OSC Manager</description>
       </metadata>
-      <version name="1.1.1" author="Frank Kuempel (FK)" time="2026-11-28T16:19:43Z">
-        <changelog>v1.1.1: Robuster Bridge-Start/Neustart-Button, Diagnose-Log, exakte __startup.lua-Registrierung &amp; pythonw-Pfadeingabe</changelog>
-        <source main="main" file="FK_UlanziD100H_OSC_Manager.lua">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
-        <source file="OSC/UlanziD100H.ReaperOSC" type="data">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/OSC/UlanziD100H.ReaperOSC</source>
+      <version name="1.6.0" author="Frank Kuempel (FK)" time="2026-11-30T16:31:06Z">
+        <changelog>v1.6.0: macOS-Support, GitHub-ReaPack-Migration &amp; zweisprachige Benutzeroberfläche (DE/EN)</changelog>
+        <source main="main" file="FK_UlanziD100H_OSC_Manager.lua">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
+        <source main="main" file="FK_UlanziD100H_Bridge_AutoLifecycle.lua">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua</source>
+        <source file="FK_UlanziD100H_ConfigSync.lua">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/reapack/Scripts/FK_UlanziD100H_ConfigSync.lua</source>
+        <source type="data" file="OSC/UlanziD100H.ReaperOSC">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/reapack/OSC/UlanziD100H.ReaperOSC</source>
+        <source type="data" file="bridge/bridge.py">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/bridge/bridge.py</source>
+        <source type="data" file="bridge/config.json">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/bridge/config.json</source>
+        <source type="data" file="bridge/requirements.txt">https://raw.githubusercontent.com/MakeMeBetterInProgramming/ULANZI_D100H_REAPER_BRIDGE/main/bridge/requirements.txt</source>
       </version>
     </reapack>
   </category>

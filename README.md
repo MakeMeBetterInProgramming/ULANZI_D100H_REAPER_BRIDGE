@@ -92,7 +92,8 @@ UlanziD100H_OSC_Bridge/
 │   ├── README.md                   # Paket-Dokumentation für ReaPack
 │   ├── Scripts/
 │   │   ├── FK_UlanziD100H_OSC_Manager.lua          # ReaImGui GUI Dashboard & Profil-Generator
-│   │   └── FK_UlanziD100H_Bridge_AutoLifecycle.lua # Automatischer Hintergrund-Start & -Stopp mit REAPER
+│   │   ├── FK_UlanziD100H_Bridge_AutoLifecycle.lua # Automatischer Hintergrund-Start & -Stopp mit REAPER
+│   │   └── FK_UlanziD100H_ConfigSync.lua           # reaper.ini Single Source of Truth & Action-Binding Synchronisation
 │   └── OSC/
 │       └── UlanziD100H.ReaperOSC   # REAPER OSC-Musterdefinitionsdatei
 ├── bridge/
@@ -144,9 +145,14 @@ Das Repository wird direkt von deiner lokalen Festplatte in REAPER eingebunden:
    - **Pattern config:** Wähle `UlanziD100H` aus dem Dropdown-Menü.
      *(Sollte der Eintrag noch nicht gelistet sein, führe einmalig das Skript `FK_UlanziD100H_OSC_Manager.lua` aus und klicke auf "UlanziD100H.ReaperOSC jetzt generieren").*
    - **Mode:** `Device receives on port: 9000` / `Device sends to port: 8000`
-   - **Local listen port:** `8000`
+   - **Local listen port:** `8000` (oder dein gewünschter Port, z. B. `8001`)
    - **Local IP:** `127.0.0.1` (oder leer lassen)
+   - **Allow binding messages to REAPER actions and FX learn:** **AKTIVIEREN (WICHTIG!)**
 4. Klicke auf **OK** und übernimm die Einstellungen mit **Apply**.
+
+> [!IMPORTANT]
+> **Warum ist "Allow binding messages to REAPER actions and FX learn" zwingend nötig?**  
+> Ohne diese aktivierte Checkbox blockiert REAPER alle dynamischen OSC-Action-Befehle (`/action/<ID>`) sowie SWS-Befehle und erlaubt kein MIDI/OSC Learn. Es würden dann nur grundlegende Mixer-Transportbefehle (Play/Stop) verarbeitet. Der OSC Manager warnt dich ab Version 1.3.0 automatisch über ein auffälliges Banner, falls diese Option vergessen wurde.
 
 ---
 
@@ -215,17 +221,20 @@ pip install -r requirements.txt
 
 ### Start-Optionen
 
-#### ★ EMPFOHLEN: Vollautomatischer Start & Stopp mit REAPER (v1.0.5)
-Ab v1.0.5 muss die Bridge **nicht** mehr manuell gestartet werden!
+#### ★ EMPFOHLEN: Vollautomatischer Start & Stopp mit REAPER (v1.3.0)
+Ab v1.3.0 arbeitet das System mit `reaper.ini` als Single Source of Truth und synchronisiert den konfigurierten OSC-Listenport vollautomatisch:
 1. Öffne in REAPER das Skript `FK_UlanziD100H_OSC_Manager.lua`.
-2. Wechsle in den Tab **OSC & Bridge-Status**.
-3. Klicke auf **"Pfad suchen"** (oder trage den Pfad zur `bridge.py` ein).
+2. Das System liest REAPERs Konfiguration (`reaper.ini`) sofort automatisch aus und prüft, ob das OSC-Gerät `UlanziD100H` sowie das Action-Binding aktiv sind.
+3. Wechsle bei Bedarf in den Tab **OSC & Bridge-Status**, um Diagnose-Details einzusehen oder die Einstellungen mit einem Klick neu abzugleichen.
 4. Setze das Häkchen bei **"Bridge automatisch mit REAPER starten (__startup.lua)"**.
 
 **Was passiert im Hintergrund?**
-- REAPER bindet das Hintergrundskript `FK_UlanziD100H_Bridge_AutoLifecycle.lua` in `<ResourcePath>/Scripts/__startup.lua` ein.
-- Beim Starten von REAPER startet das Skript die Bridge lautlos und fensterlos über `pythonw.exe` im Hintergrund.
+- REAPER bindet das leichtgewichtige Hintergrundskript `FK_UlanziD100H_Bridge_AutoLifecycle.lua` in `<ResourcePath>/Scripts/__startup.lua` ein.
+- Beim Starten von REAPER ermittelt das Skript über `FK_UlanziD100H_ConfigSync.lua` den autoritativen Listen-Port direkt aus `reaper.ini`.
+- Die Bridge wird lautlos und fensterlos direkt über `reaper.ExecProcess("<PYTHONW_PATH>" "<BRIDGE_SCRIPT>" --port <PORT> --auto-exit-with-reaper, -2)` ohne `cmd.exe`-Umweg im Hintergrund gestartet; `bridge.py` löst `config.json` und `bridge.pid` über `BASE_DIR` stets unabhängig vom Arbeitsverzeichnis auf.
 - Ein Lockfile (`bridge.pid`) verhindert versehentliche Doppelstarts.
+- Der Win32 Low-Level Keyboard Hook arbeitet mit vollständigen 64-Bit Pointer-Typen und unterdrückt Warntöne zuverlässig.
+- Die intelligente Fokus-Erkennung identifiziert REAPER zuverlässig auch dann, wenn ReaImGui-Dialoge, Effekt-Fenster oder Unterfenster den Fokus besitzen.
 - Beim Beenden von REAPER ruft `reaper.atexit` sofort den sauberen Termination-Befehl für die Bridge auf.
 - Ein integrierter Watchdog-Thread in `bridge.py` (`--auto-exit-with-reaper`) überwacht zusätzlich den REAPER-Prozess und beendet die Bridge auch bei einem unerwarteten Absturz von REAPER zuverlässig.
 
@@ -279,14 +288,17 @@ chmod +x bridge/start_bridge_macos.command
 Script: FK_UlanziD100H_OSC_Manager.lua
 ```
 
-### Funktionen der Benutzeroberfläche:
-1. **Presets auswählen:**
-   - `Preset 1: Standard Transport & Timeline Scrub`
-   - `Preset 2: Navigation & Zooming`
-   - `Preset 3: Mixer & Ausgewählter Track`
-   - `Preset 4: Audio- & Item-Editing`
+### Funktionen der Benutzeroberfläche (v1.5 pre-stable):
+1. **4 Ergonomische Workflow-Presets & Links-/Rechtshänder-Modus:**
+   - **Taststeg-Anker auf Taste 4:** Taste 4 (mittig über dem Drehregler mit fühlbarem Steg) trägt in jedem Profil die primäre Hauptaktion als blinder Orientierungspunkt.
+   - `1 - Tracking & Aufnahme` (Play/Stop auf Taste 4, Record/Arm/Marker auf Zeigefinger Tasten 5–7, Dial = Scrub + Shift Zoom X)
+   - `2 - Schnitt & Arrangement (Editing)` (Split/Heal/Dynamic Split auf Taste 4, Undo/Trim/Fade auf Tasten 5–7, Dial = Feines Scrubbing + Shift Zoom X)
+   - `3 - Mixing & Automation` (Solo/Unsolo auf Taste 4, Mute/Automation/Next Track auf Tasten 5–7, Dial = Track Volume + Shift Track Pan)
+   - `4 - Navigation, Marker & Zoom` (Play/Stop/Pause auf Taste 4, Marker/Zoom auf Tasten 5–7, Dial = Horizontal Scroll `SCROLL_X` + Shift Zoom X)
+   - **Linkshänder-Modus:** Per Checkbox lassen sich Tasten `1–3 ↔ 5–7` spiegelbildlich tauschen (`1↔7`, `2↔6`, `3↔5`; Taste 4 bleibt unverändert). Der Modus wird persistent in REAPER gespeichert und sofort per Live-Hot-Reload an die laufende Python-Bridge übertragen.
+   - **Reset auf Standard-Presets:** Setzt die aktuelle Belegung bei Bedarf mit einem Klick auf die v1.4.0-Standardbelegung zurück.
 2. **Drehregler-Modus anpassen:**
-   - Wähle für normale Drehung und Drehung mit gedrücktem Regler aus: *Timeline Scrubbing*, *Zoom X*, *Zoom Y*, *Track Volume*, *Track Pan* oder *Custom Action IDs*.
+   - Wähle für normale Drehung und Drehung mit gedrücktem Regler aus: *Timeline Scrubbing*, *Zoom X*, *Zoom Y*, *Track Volume*, *Track Pan*, *Horizontal Scroll (`SCROLL_X`)* oder *Custom Action IDs*.
 3. **Hardware-Tasten zuweisen:**
    - Trage beliebige REAPER Action-IDs (Standard-Zahlen wie `40757` oder SWS-Strings wie `_SWS_ABOUT`) ein.
    - Der Manager zeigt sofort den echten Aktionsnamen aus REAPER an.

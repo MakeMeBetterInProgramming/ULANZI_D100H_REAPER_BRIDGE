@@ -1,17 +1,12 @@
 # ==============================================================================
 # Dateipfad: reapack/OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.1.1
-# Stand:     2026-11-28 17:15:00
+# Version:   1.5 pre-stable
+# Stand:     2026-11-29 18:37:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 
-# ------------------------------------------------------------------------------
-# Globale Geräteeinstellungen
-# Da der D100H als kompakter Controller fungiert, beschränken wir das automatische
-# Polling von Großbanken, um minimale Latenz zu gewährleisten.
-# ------------------------------------------------------------------------------
 DEVICE_TRACK_COUNT 0
 DEVICE_SEND_COUNT 0
 DEVICE_RECEIVE_COUNT 0
@@ -20,53 +15,30 @@ DEVICE_FX_PARAM_COUNT 0
 DEVICE_MARKER_COUNT 0
 DEVICE_REGION_COUNT 0
 
-# ------------------------------------------------------------------------------
 # 1. Transport-Steuerung
-# t = Toggle / Trigger (Wert 1.0 feuert Befehl, Wert 0.0 ignoriert)
-# b = Binary Trigger
-# ------------------------------------------------------------------------------
 PLAY            t/play          b/play          t/ulanzi/button/play
 STOP            t/stop          b/stop          t/ulanzi/button/stop
 RECORD          t/record        b/record        t/ulanzi/button/record
 PAUSE           t/pause         b/pause         t/ulanzi/button/pause
 REPEAT          t/repeat        b/repeat        t/ulanzi/button/repeat
 
-# ------------------------------------------------------------------------------
-# 2. Timeline-Scrubbing & Navigation (Rotary / Relative Multiplier)
-# r = Rotary Relative Message (akzeptiert positive/negative Float-Werte für Speed/Step)
-# ------------------------------------------------------------------------------
+# 2. Timeline-Scrubbing & Navigation
 SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub     r/ulanzi/dial/jog       r/jog
 
-# ------------------------------------------------------------------------------
-# 3. Zoom-Steuerung (Horizontal & Vertikal)
-# REAPER unterstützt hier ausschließlich relative Drehgeber-Patterns (r/)
-# ------------------------------------------------------------------------------
+# 3. Zoom-Steuerung (nur r/ erlaubt)
 ZOOM_X          r/zoom/x        r/ulanzi/dial/zoom_x
 ZOOM_Y          r/zoom/y        r/ulanzi/dial/zoom_y
 
-# ------------------------------------------------------------------------------
-# 4. Timeline- & Projekt-Scrollen
-# REAPER unterstützt hier ausschließlich relative Drehgeber-Patterns (r/)
-# ------------------------------------------------------------------------------
+# 4. Timeline- & Projekt-Scrollen (nur r/ erlaubt)
 SCROLL_X        r/scroll/x      r/ulanzi/dial/scroll_x
 SCROLL_Y        r/scroll/y      r/ulanzi/dial/scroll_y
 
-# ------------------------------------------------------------------------------
-# 5. Steuerung des aktuell ausgewählten Tracks (Selected Track)
-# Da DEVICE_TRACK_COUNT 0 gesetzt ist, werden keine @-Bank-Patterns benötigt.
-# n = Normalized Float (0.0 bis 1.0)
-# r = Relative Rotary Encoder Input (+/- Step)
-# ------------------------------------------------------------------------------
+# 5. Steuerung des aktuell ausgewählten Tracks
 TRACK_VOLUME    n/track/volume  r/track/volume  r/ulanzi/dial/volume
 TRACK_PAN       n/track/pan     r/track/pan     r/ulanzi/dial/pan
 TRACK_MUTE      t/track/mute    b/track/mute
 TRACK_SOLO      t/track/solo    b/track/solo
 TRACK_REC_ARM   t/track/recarm  b/track/recarm
 
-# ------------------------------------------------------------------------------
-# 6. Universelle REAPER Action-Trigger
-# t/action/@     = Trigger über Action-ID in der OSC-Adresse (z. B. /action/40001 oder /action/_SWS_...)
-# s/action/str   = String-ID als Payload (z. B. /action/str "_SWS_ABOUT")
-# t/ulanzi/...   = Spezifische Controller-Adressen für Tasten (Single / Double / Triple Press)
-# ------------------------------------------------------------------------------
-ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi/button/@       t/ulanzi/button/@/single        t/ulanzi/button/@/double        t/ulanzi/button/@/triple
+# 6. Universelle REAPER Action-Trigger (@ immer als letztes Pfad-Segment!)
+ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi/button/@       t/ulanzi/button/single/@        t/ulanzi/button/double/@        t/ulanzi/button/triple/@

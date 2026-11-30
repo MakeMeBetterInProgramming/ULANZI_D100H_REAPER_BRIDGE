@@ -1,26 +1,32 @@
 #!/usr/bin/env python3
 # ==============================================================================
 # Dateipfad: bridge/bridge.py
-# Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW
-# Version:   1.1.1
-# Stand:     2026-11-28 17:15:00
+# Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW (Windows & macOS)
+# Version:   1.6.0
+# Stand:     2026-11-30 17:22:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
-Ulanzi D100H OSC Bridge (v1.1.1)
-================================
+Ulanzi D100H OSC Bridge (v1.6.0)
+===========================================
 Fängt globale Tastatur-Shortcuts (26 Eingänge: Dial + Single/Double/Triple Press)
 des Ulanzi D100H ab und transformiert sie in echtzeitfähige OSC-Pakete für REAPER.
 
-Besonderheiten (v1.1.1):
-- Robuste Prozess-Fokus-Erkennung via GetWindowThreadProcessId & QueryFullProcessImageNameW
-  (unterstützt alle REAPER-Unterfenster wie ReaImGui, Mixer, FX Chain, Floating Windows)
-- Windows Native Hook (WH_KEYBOARD_LL) mit 100%iger Hotkey-Unterdrückung (kein Beep/Chime)
-- Cross-Platform Fallback via pynput für macOS und Linux
+Unterstützte Plattformen: ausschließlich Windows (win32) und macOS (darwin).
+
+Besonderheiten (v1.6.0):
+- Sofortige Arbeitsverzeichnis-Korrektur (os.chdir(BASE_DIR)) vor Modul- und Config-Ladevorgängen
+- Vollständiges Crash-Logging via sys.excepthook in bridge_crash.log
+- Windows (win32): Nativer WH_KEYBOARD_LL Hook, GetForegroundWindow -> reaper.exe Fokus-Prüfung, Toolhelp32-Watchdog
+- macOS (darwin): pynput Hotkey-Listener, AppKit/osascript Fokus-Prüfung (REAPER), ps/pgrep-Watchdog (REAPER)
+- Robuste PID-Bereinigung via atexit und unmittelbar vor jedem os._exit(0)
+- Live-Hot-Reload von config.json bei Preset-Wechsel oder Links-/Rechtshänder-Umschaltung
+- REAPER reaper.ini als Single Source of Truth für OSC Listen-Port und Binding-Flags
+- Synchronisierte Wildcard-Struktur /ulanzi/button/<mode>/<id> mit @ als letztem Pfadsegment
+- Konfigurierbarer OSC-Listenport über CLI (--port <PORT>) und config.json
 - Dynamische Drehregler-Beschleunigungskurve (Δt-Messung zwischen Dreh-Impulsen)
-- Bidirektionale Kompatibilität zur REAPER Patterndatei UlanziD100H.ReaperOSC
-- REAPER-Lifecycle-Watchdog (--auto-exit-with-reaper / --parent-pid) mit PID-Lockfile
+- 26-fach Matrix: 5 Dial-Aktionen + 7 Tasten x 3 Klick-Ebenen (Single, Double, Triple Press)
 """
 
 import sys
@@ -28,11 +34,50 @@ import os
 import time
 import json
 import signal
-import platform
 import argparse
 import threading
 import atexit
+import subprocess
 from typing import Dict, Any, Optional
+
+# Basisverzeichnis immer absolut und sofort als Arbeitsverzeichnis setzen
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+os.chdir(BASE_DIR)
+
+def log_crash(exc_type, exc_value, exc_tb):
+    """Schreibt unbehandelte Ausnahmen in bridge_crash.log im BASE_DIR."""
+    import traceback
+    crash_file = os.path.join(BASE_DIR, "bridge_crash.log")
+    t_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    tb_str = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+    log_msg = f"\n{'='*70}\n[CRASH {t_str}]\n{tb_str}{'='*70}\n"
+    try:
+        with open(crash_file, "a", encoding="utf-8") as f:
+            f.write(log_msg)
+    except Exception:
+        pass
+    try:
+        sys.stderr.write(log_msg)
+    except Exception:
+        pass
+
+sys.excepthook = log_crash
+
+
+def cleanup_pid_file():
+    """Löscht bridge.pid ausschließlich in BASE_DIR, sofern der Inhalt str(os.getpid()) entspricht."""
+    pid_path = os.path.join(BASE_DIR, "bridge.pid")
+    try:
+        if os.path.exists(pid_path):
+            with open(pid_path, "r", encoding="utf-8") as f:
+                content = f.read().strip()
+            if content == str(os.getpid()):
+                os.remove(pid_path)
+    except Exception:
+        pass
+
+
+atexit.register(cleanup_pid_file)
 
 try:
     import psutil
@@ -47,10 +92,13 @@ except ImportError:
     print("Bitte ausführen: pip install -r requirements.txt")
     sys.exit(1)
 
-# Platform Detection
-IS_WINDOWS = platform.system() == "Windows"
-IS_MACOS = platform.system() == "Darwin"
-IS_LINUX = platform.system() == "Linux"
+# Platform Detection (ausschließlich Windows & macOS)
+IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
+
+if not (IS_WINDOWS or IS_MACOS):
+    print(f"[FEHLER] Nicht unterstützte Plattform: {sys.platform}. Unterstützt werden ausschließlich Windows (win32) und macOS (darwin).")
+    sys.exit(1)
 
 if IS_WINDOWS:
     import ctypes
@@ -60,6 +108,7 @@ if IS_WINDOWS:
 
     # Typ-Definitionen für 32/64-Bit Kompatibilität
     ULONG_PTR = ctypes.c_ulonglong if ctypes.sizeof(ctypes.c_void_p) == 8 else ctypes.c_ulong
+    LRESULT = ctypes.c_longlong if ctypes.sizeof(ctypes.c_void_p) == 8 else ctypes.c_long
 
     class KBDLLHOOKSTRUCT(ctypes.Structure):
         _fields_ = [
@@ -70,13 +119,67 @@ if IS_WINDOWS:
             ("dwExtraInfo", ULONG_PTR)
         ]
 
-    HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_int, wintypes.WPARAM, ctypes.POINTER(KBDLLHOOKSTRUCT))
+    HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
     HC_ACTION = 0
     WH_KEYBOARD_LL = 13
     WM_KEYDOWN = 0x0100
     WM_SYSKEYDOWN = 0x0104
     WM_KEYUP = 0x0101
     WM_SYSKEYUP = 0x0105
+
+    # Explizite 64-Bit Win32 API-Signaturen
+    kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+    kernel32.GetModuleHandleW.restype = wintypes.HINSTANCE
+    kernel32.GetLastError.restype = wintypes.DWORD
+
+    user32.SetWindowsHookExW.argtypes = [ctypes.c_int, HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD]
+    user32.SetWindowsHookExW.restype = ctypes.c_void_p
+    user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+    user32.CallNextHookEx.restype = LRESULT
+    user32.UnhookWindowsHookEx.argtypes = [ctypes.c_void_p]
+    user32.UnhookWindowsHookEx.restype = wintypes.BOOL
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_void_p),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_wchar * 260)
+        ]
+
+    TH32CS_SNAPPROCESS = 0x00000002
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32FirstW.restype = wintypes.BOOL
+    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+    user32.GetAsyncKeyState.restype = ctypes.c_short
+    user32.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT]
+    user32.PeekMessageW.restype = wintypes.BOOL
+    user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.TranslateMessage.restype = wintypes.BOOL
+    user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
+    user32.DispatchMessageW.restype = LRESULT
+    user32.PostQuitMessage.argtypes = [ctypes.c_int]
+    user32.PostQuitMessage.restype = None
 
     # Virtual Key Codes
     VK_SHIFT = 0x10
@@ -97,6 +200,60 @@ if IS_WINDOWS:
     VK_F22 = 0x85
     VK_F23 = 0x86
     VK_F24 = 0x87
+
+
+def is_reaper_running_win32() -> bool:
+    """Prüft per Win32 Toolhelp32-API (ohne Subprozess), ob reaper.exe läuft."""
+    if not IS_WINDOWS:
+        return True
+    try:
+        h_snap = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+        if not h_snap or h_snap == INVALID_HANDLE_VALUE or h_snap == -1:
+            return True
+        try:
+            entry = PROCESSENTRY32W()
+            entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+            has_next = kernel32.Process32FirstW(h_snap, ctypes.byref(entry))
+            while has_next:
+                if entry.szExeFile.lower() == "reaper.exe":
+                    return True
+                has_next = kernel32.Process32NextW(h_snap, ctypes.byref(entry))
+            return False
+        finally:
+            kernel32.CloseHandle(h_snap)
+    except Exception:
+        return True
+
+
+def is_reaper_running_macos() -> bool:
+    """Prüft unter macOS über ps -ax -o comm= (Fallback: pgrep -x REAPER), ob REAPER läuft."""
+    if not IS_MACOS:
+        return True
+    try:
+        out = subprocess.check_output(
+            ["ps", "-ax", "-o", "comm="],
+            stderr=subprocess.DEVNULL,
+            timeout=1.0
+        ).decode("utf-8", errors="ignore")
+        for line in out.splitlines():
+            comm = line.strip()
+            if not comm:
+                continue
+            if os.path.basename(comm) == "REAPER":
+                return True
+        return False
+    except Exception:
+        try:
+            res = subprocess.run(
+                ["pgrep", "-x", "REAPER"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=1.0
+            )
+            return res.returncode == 0
+        except Exception:
+            return True
+
 
 # Virtual Key zu Input-Mapping Identifier (Standard Fallback)
 VK_MAP = {
@@ -128,9 +285,15 @@ class UlanziOSCBridge:
         self.hook_id = None
         self.last_rotary_time = 0.0
 
-        # PID-Dateipfad im selben Ordner wie das Skript
-        self.script_dir = os.path.dirname(os.path.abspath(__file__))
-        self.pid_file = os.path.join(self.script_dir, "bridge.pid")
+        # Arbeitsverzeichnis-unabhängige Pfade relativ zu BASE_DIR
+        self.script_dir = BASE_DIR
+        if not config_path:
+            self.config_path = os.path.join(BASE_DIR, "config.json")
+        elif not os.path.isabs(config_path):
+            self.config_path = os.path.join(BASE_DIR, config_path)
+        else:
+            self.config_path = config_path
+        self.pid_file = os.path.join(BASE_DIR, "bridge.pid")
 
         self.load_config()
 
@@ -148,9 +311,8 @@ class UlanziOSCBridge:
             print(f"[FEHLER] OSC-Client konnte nicht initialisiert werden: {e}")
             sys.exit(1)
 
-        # PID-Datei schreiben und Exit-Hook registrieren
+        # PID-Datei ausschließlich in BASE_DIR schreiben
         self.write_pid_file()
-        atexit.register(self.remove_pid_file)
 
     def write_pid_file(self):
         """Schreibt die eigene Prozess-ID in bridge.pid zur Prozessverwaltung."""
@@ -162,12 +324,8 @@ class UlanziOSCBridge:
                 print(f"[WARNUNG] Konnte PID-Datei nicht schreiben: {e}")
 
     def remove_pid_file(self):
-        """Löscht die PID-Datei beim Beenden der Bridge."""
-        try:
-            if os.path.exists(self.pid_file):
-                os.remove(self.pid_file)
-        except Exception:
-            pass
+        """Löscht die PID-Datei in BASE_DIR, wenn sie die eigene PID enthält."""
+        cleanup_pid_file()
 
     def load_config(self):
         """Lädt und validiert die Konfiguration aus config.json."""
@@ -176,6 +334,7 @@ class UlanziOSCBridge:
             sys.exit(1)
 
         try:
+            self._config_mtime = os.path.getmtime(self.config_path)
             with open(self.config_path, "r", encoding="utf-8") as f:
                 self.config = json.load(f)
         except Exception as e:
@@ -268,19 +427,24 @@ class UlanziOSCBridge:
                 return True
 
         elif IS_MACOS:
+            # 1. Primär: AppKit NSWorkspace (schnell, nativ, ohne Subprozess)
             try:
-                import subprocess
-                cmd = 'tell application "System Events" to get name of first application process whose frontmost is true'
-                res = subprocess.check_output(['osascript', '-e', cmd], stderr=subprocess.DEVNULL, timeout=0.15).decode('utf-8').strip().lower()
-                return "reaper" in res
+                from AppKit import NSWorkspace
+                app = NSWorkspace.sharedWorkspace().frontmostApplication()
+                if app is not None:
+                    return app.localizedName() == "REAPER"
             except Exception:
-                return True
+                pass
 
-        elif IS_LINUX:
+            # 2. Leichtgewichtiger Fallback via osascript
             try:
-                import subprocess
-                res = subprocess.check_output(['xdotool', 'getwindowfocus', 'getwindowname'], stderr=subprocess.DEVNULL, timeout=0.15).decode('utf-8').strip().lower()
-                return "reaper" in res
+                cmd = 'tell application "System Events" to get name of first application process whose frontmost is true'
+                res = subprocess.check_output(
+                    ["osascript", "-e", cmd],
+                    stderr=subprocess.DEVNULL,
+                    timeout=0.25
+                ).decode("utf-8", errors="ignore").strip()
+                return res == "REAPER"
             except Exception:
                 return True
 
@@ -303,55 +467,19 @@ class UlanziOSCBridge:
                     return exit_code.value == 259  # STILL_ACTIVE = 259
                 except Exception:
                     pass
-            else:
+            elif IS_MACOS:
                 try:
                     os.kill(int(self.parent_pid), 0)
                     return True
                 except (OSError, ProcessLookupError):
                     return False
 
-        # 2. Generischer Prozess-Check nach Name
+        # 2. Generischer Prozess-Check nach Name (Windows: reaper.exe, macOS: REAPER)
         if IS_WINDOWS:
-            try:
-                TH32CS_SNAPPROCESS = 0x00000002
-
-                class PROCESSENTRY32W(ctypes.Structure):
-                    _fields_ = [
-                        ('dwSize', wintypes.DWORD),
-                        ('cntUsage', wintypes.DWORD),
-                        ('th32ProcessID', wintypes.DWORD),
-                        ('th32DefaultHeapID', ctypes.c_void_p),
-                        ('th32ModuleID', wintypes.DWORD),
-                        ('cntThreads', wintypes.DWORD),
-                        ('th32ParentProcessID', wintypes.DWORD),
-                        ('pcPriClassBase', ctypes.c_long),
-                        ('dwFlags', wintypes.DWORD),
-                        ('szExeFile', ctypes.c_wchar * 260)
-                    ]
-
-                h_snap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
-                if h_snap == -1 or not h_snap:
-                    return True
-                entry = PROCESSENTRY32W()
-                entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
-                has_next = kernel32.Process32FirstW(h_snap, ctypes.byref(entry))
-                found = False
-                while has_next:
-                    if "reaper" in entry.szExeFile.lower():
-                        found = True
-                        break
-                    has_next = kernel32.Process32NextW(h_snap, ctypes.byref(entry))
-                kernel32.CloseHandle(h_snap)
-                return found
-            except Exception:
-                return True
-        else:
-            try:
-                import subprocess
-                res = subprocess.check_output(['pgrep', '-i', 'reaper'], stderr=subprocess.DEVNULL)
-                return len(res.strip()) > 0
-            except Exception:
-                return True
+            return is_reaper_running_win32()
+        elif IS_MACOS:
+            return is_reaper_running_macos()
+        return True
 
     def start_watchdog(self):
         """Startet einen Hintergrund-Watchdog, der die Bridge beendet, wenn REAPER schließt."""
@@ -359,24 +487,34 @@ class UlanziOSCBridge:
             return
 
         def watchdog_loop():
+            proc_label = "reaper.exe" if IS_WINDOWS else "REAPER"
             if self.verbose:
-                print(f"[WATCHDOG] REAPER-Prozessüberwachung aktiv (Parent-PID: {self.parent_pid})...")
-            reaper_ever_seen = False
+                print(f"[WATCHDOG] REAPER-Prozessüberwachung aktiv ({proc_label}, Parent-PID: {self.parent_pid})...")
+            consecutive_misses = 0
 
-            # Kurze Pause für den REAPER-Start
-            time.sleep(1.0)
+            # 5 Sekunden Start-Gnadenfrist
+            time.sleep(5.0)
 
             while self.running:
-                is_alive = self.is_reaper_process_alive()
-                if is_alive:
-                    reaper_ever_seen = True
-                elif reaper_ever_seen:
-                    # Zweite Prüfung nach 600ms gegen kurzzeitige Abweichungen
-                    time.sleep(0.6)
-                    if not self.is_reaper_process_alive():
-                        print("\n[WATCHDOG] REAPER wurde beendet. Beende Ulanzi Bridge automatisch...")
-                        self.stop()
-                        break
+                if self.is_reaper_process_alive():
+                    consecutive_misses = 0
+                else:
+                    consecutive_misses += 1
+                    # 2 aufeinanderfolgende Fehlprüfungen im 2s-Takt -> sauber beenden
+                    if consecutive_misses >= 2:
+                        msg = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [WATCHDOG] REAPER ({proc_label}) nicht aktiv. Beende Ulanzi Bridge automatisch...\n"
+                        try:
+                            with open(os.path.join(BASE_DIR, "bridge_autostart.log"), "a", encoding="utf-8") as f:
+                                f.write(msg)
+                        except Exception:
+                            pass
+                        if IS_WINDOWS and self.hook_id:
+                            try:
+                                user32.UnhookWindowsHookEx(self.hook_id)
+                            except Exception:
+                                pass
+                        cleanup_pid_file()
+                        os._exit(0)
                 time.sleep(2.0)
 
         t = threading.Thread(target=watchdog_loop, daemon=True, name="ReaperWatchdog")
@@ -401,8 +539,34 @@ class UlanziOSCBridge:
         else:
             return self.slow_multiplier, "SLOW", delta_ms
 
+    def reload_config_if_changed(self):
+        """Lädt Mappings und Parameter live neu, wenn config.json geändert wurde (Preset-Wechsel)."""
+        try:
+            mtime = os.path.getmtime(self.config_path)
+            if mtime != getattr(self, "_config_mtime", 0):
+                with open(self.config_path, "r", encoding="utf-8") as f:
+                    new_cfg = json.load(f)
+                self._config_mtime = mtime
+                self.config = new_cfg
+                self.mappings = new_cfg.get("mappings", self.mappings)
+                beh = new_cfg.get("behavior", {})
+                self.require_reaper_focus = beh.get("require_reaper_focus", self.require_reaper_focus)
+                self.suppress_hotkeys = beh.get("suppress_hotkeys", self.suppress_hotkeys)
+                acc = new_cfg.get("acceleration", {})
+                self.acc_enabled = acc.get("enabled", self.acc_enabled)
+                self.fast_threshold_ms = acc.get("fast_threshold_ms", self.fast_threshold_ms)
+                self.medium_threshold_ms = acc.get("medium_threshold_ms", self.medium_threshold_ms)
+                self.fast_multiplier = acc.get("fast_multiplier", self.fast_multiplier)
+                self.medium_multiplier = acc.get("medium_multiplier", self.medium_multiplier)
+                self.slow_multiplier = acc.get("slow_multiplier", self.slow_multiplier)
+                if self.verbose or self.test_mode:
+                    print(f"[CONFIG] Live-Reload durchgeführt ({len(self.mappings)} Mappings aktiv).")
+        except Exception:
+            pass
+
     def handle_input(self, input_key: str):
         """Verarbeitet einen erkannten D100H-Eingang und sendet das passende OSC-Paket."""
+        self.reload_config_if_changed()
         mapping = self.mappings.get(input_key)
         if not mapping and input_key.endswith("_single"):
             # Abwärtskompatibler Fallback für "button_X"
@@ -426,7 +590,8 @@ class UlanziOSCBridge:
                 address = mapping.get("osc_address", "/ulanzi/dial/step")
                 self.osc_client.send_message(address, float(scaled_val))
                 if self.verbose or self.test_mode:
-                    print(f"[DIAL] {input_key.upper()} ({tier}) -> {address} {scaled_val:+.2f} (Δt: {delta_ms:.1f}ms, Mult: {mult}x)")
+                    t_str = time.strftime("%H:%M:%S")
+                    print(f"[{t_str}] [DIAL]   {input_key.upper():<16} ({tier:<6} Mult:{mult:.1f}x Δt:{delta_ms:>5.1f}ms) --> OSC: {address:<24} Wert: {scaled_val:+.2f}")
 
             elif mode == "action":
                 if tier == "FAST":
@@ -436,38 +601,40 @@ class UlanziOSCBridge:
                 address = f"/action/{act_id}"
                 self.osc_client.send_message(address, 1.0)
                 if self.verbose or self.test_mode:
-                    print(f"[DIAL-ACTION] {input_key.upper()} ({tier}) -> {address} (Δt: {delta_ms:.1f}ms)")
+                    t_str = time.strftime("%H:%M:%S")
+                    print(f"[{t_str}] [DIAL]   {input_key.upper():<16} ({tier:<6} Action:{act_id} Δt:{delta_ms:>5.1f}ms) --> OSC: {address:<24} Wert: 1.0")
         else:
             # Button (Single / Double / Triple) oder Dial Press
-            address = mapping.get("osc_address", "")
-            raw_arg = mapping.get("osc_arg", 1.0)
-            if isinstance(raw_arg, str):
-                arg_val = raw_arg
-                arg_display = f'"{raw_arg}"'
-            else:
-                arg_val = float(raw_arg)
-                arg_display = str(arg_val)
-
-            # 1. Konfigurierte OSC-Adresse senden (z. B. /ulanzi/button/1/single)
-            if address:
-                self.osc_client.send_message(address, arg_val)
-
-            # 2. Falls eine REAPER Action-ID hinterlegt ist, direkt abfeuern
+            # WICHTIG: Nur GENAU EINE OSC-Nachricht pro Tastendruck senden, damit
+            # Toggle-Aktionen (Play/Stop, Mute, Solo, RecArm) nicht doppelt ausgelöst werden!
             act_id = mapping.get("reaper_action")
-            if act_id:
-                if isinstance(act_id, str) and not act_id.isdigit():
-                    self.osc_client.send_message("/action/str", act_id)
+            if act_id is not None and str(act_id).strip() != "":
+                act_str = str(act_id).strip()
+                if not act_str.isdigit():
+                    sent_addr = "/action/str"
+                    sent_val = act_str
+                    sent_disp = f'"{act_str}"'
+                    self.osc_client.send_message(sent_addr, sent_val)
                 else:
-                    self.osc_client.send_message(f"/action/{act_id}", 1.0)
-                    press_type = "single"
-                    if "_double" in input_key:
-                        press_type = "double"
-                    elif "_triple" in input_key:
-                        press_type = "triple"
-                    self.osc_client.send_message(f"/ulanzi/button/{act_id}/{press_type}", 1.0)
+                    sent_addr = f"/action/{act_str}"
+                    sent_val = 1.0
+                    sent_disp = "1.0"
+                    self.osc_client.send_message(sent_addr, sent_val)
+            else:
+                sent_addr = mapping.get("osc_address", "")
+                raw_arg = mapping.get("osc_arg", 1.0)
+                if isinstance(raw_arg, str):
+                    sent_val = raw_arg
+                    sent_disp = f'"{raw_arg}"'
+                else:
+                    sent_val = float(raw_arg)
+                    sent_disp = str(sent_val)
+                if sent_addr:
+                    self.osc_client.send_message(sent_addr, sent_val)
 
             if self.verbose or self.test_mode:
-                print(f"[BUTTON] {input_key.upper()} -> {address} {arg_display} (Action: {act_id or '-'}) ({desc})")
+                t_str = time.strftime("%H:%M:%S")
+                print(f"[{t_str}] [BUTTON] {input_key.upper():<16} ({desc}) --> OSC: {sent_addr:<24} Wert: {sent_disp}")
 
     def run_windows_native_hook(self):
         """Installiert einen systemweiten Low-Level-Tastatur-Hook unter Windows mit Blockierung."""
@@ -475,7 +642,10 @@ class UlanziOSCBridge:
 
         def hook_proc(nCode, wParam, lParam):
             if nCode == HC_ACTION and wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
-                kbd = lParam.contents
+                if isinstance(lParam, int):
+                    kbd = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+                else:
+                    kbd = lParam.contents
                 vk = kbd.vkCode
 
                 # Prüfe F13 (0x7C) bis F24 (0x87)
@@ -516,21 +686,41 @@ class UlanziOSCBridge:
                             if self.suppress_hotkeys:
                                 return 1  # Verhindert Weiterleitung an Windows & Startmenü
                         else:
-                            if self.verbose:
-                                print(f"[IGNORIERT] {input_key} empfangen, aber REAPER ist nicht fokussiert.")
+                            if self.verbose or self.test_mode:
+                                print(f"[{time.strftime('%H:%M:%S')}] [FOKUS-FILTER] {input_key} ignoriert, da REAPER nicht im Vordergrund ist.")
+                    else:
+                        if self.verbose or self.test_mode:
+                            mods = []
+                            if ctrl_down: mods.append("Ctrl")
+                            if alt_down: mods.append("Alt")
+                            if shift_down: mods.append("Shift")
+                            if win_down: mods.append("Win")
+                            mod_str = " + ".join(mods) if mods else "(keine)"
+                            f_num = vk - 0x7C + 13
+                            print(f"[{time.strftime('%H:%M:%S')}] [HINWEIS] Taste F{f_num} mit Modifiers [{mod_str}] gedrückt (entspricht keinem konfigurierten Ulanzi-Muster).")
 
             return user32.CallNextHookEx(self.hook_id, nCode, wParam, lParam)
 
         self._hook_callback = HOOKPROC(hook_proc)
+        h_mod = kernel32.GetModuleHandleW(None)
         self.hook_id = user32.SetWindowsHookExW(
             WH_KEYBOARD_LL,
             self._hook_callback,
-            kernel32.GetModuleHandleW(None),
+            h_mod,
             0
         )
+        if not self.hook_id:
+            # Fallback mit None / 0 als HINSTANCE
+            self.hook_id = user32.SetWindowsHookExW(
+                WH_KEYBOARD_LL,
+                self._hook_callback,
+                None,
+                0
+            )
 
         if not self.hook_id:
-            print("[WARNUNG] SetWindowsHookExW fehlgeschlagen. Wechsle zu pynput Fallback.")
+            err = kernel32.GetLastError()
+            print(f"[WARNUNG] SetWindowsHookExW fehlgeschlagen (Fehlercode {err}). Wechsle zu pynput Fallback.")
             self.run_pynput_listener()
             return
 
@@ -556,7 +746,7 @@ class UlanziOSCBridge:
             self.stop()
 
     def run_pynput_listener(self):
-        """Cross-Platform Listener unter Verwendung von pynput für macOS und Linux."""
+        """Hotkey-Listener unter Verwendung von pynput (Standard unter macOS, Fallback unter Windows)."""
         try:
             from pynput import keyboard
         except ImportError:
@@ -564,7 +754,11 @@ class UlanziOSCBridge:
             print("Bitte ausführen: pip install -r requirements.txt")
             sys.exit(1)
 
-        print("[HOOK] Starte Cross-Platform pynput Keyboard Listener (26 Eingänge)...")
+        if IS_MACOS:
+            print("[HOOK] Starte macOS pynput Keyboard Listener (26 Eingänge)...")
+            print("[HINWEIS macOS] Für globale Hotkeys muss Python/Terminal unter 'Systemeinstellungen -> Datenschutz & Sicherheit -> Bedienungshilfen' freigegeben sein.")
+        else:
+            print("[HOOK] Starte pynput Keyboard Listener Fallback (26 Eingänge)...")
         active_modifiers = set()
 
         def on_press(key):
@@ -676,9 +870,10 @@ class UlanziOSCBridge:
                 pass
 
     def start(self):
-        """Startet die Bridge passend zum Betriebssystem."""
+        """Startet die Bridge passend zum Betriebssystem (Windows / macOS)."""
+        platform_str = "Windows (win32)" if IS_WINDOWS else "macOS (darwin)"
         print("=" * 70)
-        print(" Ulanzi D100H OSC Bridge v1.1.1 für REAPER DAW")
+        print(f" Ulanzi D100H OSC Bridge v1.6.0 für REAPER DAW ({platform_str})")
         print(f" Ziel: {self.reaper_ip}:{self.reaper_port} | Fokus-Erkennung: {self.require_reaper_focus}")
         print(f" Modus: 26 Eingänge (5 Dial + 7 Single + 7 Double + 7 Triple Press)")
         print(f" PID-Datei: {self.pid_file} (PID: {os.getpid()})")
@@ -694,7 +889,7 @@ class UlanziOSCBridge:
 
 def main():
     parser = argparse.ArgumentParser(description="Ulanzi D100H HID-zu-OSC Bridge für REAPER")
-    default_cfg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    default_cfg = os.path.join(BASE_DIR, "config.json")
     parser.add_argument("-c", "--config", default=default_cfg, help="Pfad zur config.json")
     parser.add_argument("--host", default=None, help="REAPER IP-Adresse überschreiben")
     parser.add_argument("--port", type=int, default=None, help="REAPER OSC-Port überschreiben")
@@ -713,16 +908,20 @@ def main():
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, sig_handler)
 
-    bridge = UlanziOSCBridge(
-        config_path=args.config,
-        host_override=args.host,
-        port_override=args.port,
-        test_mode=args.test,
-        verbose=args.verbose,
-        auto_exit_with_reaper=args.auto_exit_with_reaper,
-        parent_pid=args.parent_pid
-    )
-    bridge.start()
+    try:
+        bridge = UlanziOSCBridge(
+            config_path=args.config,
+            host_override=args.host,
+            port_override=args.port,
+            test_mode=args.test,
+            verbose=args.verbose,
+            auto_exit_with_reaper=args.auto_exit_with_reaper,
+            parent_pid=args.parent_pid
+        )
+        bridge.start()
+    except Exception as e:
+        log_crash(*sys.exc_info())
+        sys.exit(1)
 
 
 if __name__ == "__main__":

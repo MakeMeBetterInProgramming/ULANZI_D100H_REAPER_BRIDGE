@@ -1,26 +1,26 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_Bridge_AutoLifecycle.lua
--- Zweck:     Automatischer Hintergrund-Start & -Stopp der Ulanzi Python OSC Bridge
--- Version:   1.1.1
--- Stand:     2026-11-28 17:15:00
+-- Zweck:     Einmaliger Hintergrund-Start der Ulanzi Python OSC Bridge beim REAPER-Start (Windows & macOS)
+-- Version:   1.6.0
+-- Stand:     2026-11-30 17:22:00
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
--- @description Ulanzi D100H OSC Bridge Background Auto-Lifecycle (Auto-Start / Auto-Stop)
+-- @description Ulanzi D100H OSC Bridge Background Auto-Start (Linear Single-Shot)
 -- @author Frank Kuempel (FK)
--- @version 1.1.1
--- @changelog v1.1.1: Robuster Prozessstart mit explizitem cwd, absoluter pythonw-Erkennung, verwaisten PID-Bereinigung & Diagnose-Logging
+-- @version 1.6.0
+-- @changelog v1.6.0: macOS- & Windows-Unterstützung, Entfernung lokaler Entwicklungspfade, linearer Single-Shot-Start
 -- @about
---   # Ulanzi D100H OSC Bridge Auto-Lifecycle (v1.1.1)
---   Startet die Python-OSC-Bridge beim Öffnen von REAPER automatisch und ohne sichtbares
---   Konsolenfenster im Hintergrund und beendet sie beim Schließen von REAPER sauber via reaper.atexit.
+--   # Ulanzi D100H OSC Bridge Auto-Start (v1.6.0)
+--   Synchronisiert beim Öffnen von REAPER (Windows & macOS) einmalig die Konfiguration (reaper.ini),
+--   startet die Python-OSC-Bridge genau einmal ohne sichtbares Konsolenfenster im
+--   Hintergrund via reaper.ExecProcess(cmd, -2) und beendet sich sofort selbst.
 --   
---   Besonderheiten (v1.1.1):
---   - Expliziter Arbeitsverzeichnis-Wechsel (cwd) vor dem Start, damit config.json immer gefunden wird
---   - Automatische Erkennung des absoluten Pfads zu pythonw.exe mit konfigurierbarem ExtState-Override
---   - Verwaiste PID-/Lockdateien werden vor dem Start automatisch geprüft und bereinigt
---   - Detailliertes Diagnose-Logging in ExtState und bridge_autostart.log
---   - Kann direkt über REAPERs __startup.lua oder als Hintergrund-Action gestartet werden
+--   Besonderheiten (v1.6.0):
+--   - Unterstützt ausschließlich Windows (pythonw.exe / reaper.exe) und macOS (.venv/bin/python3 / python3 / REAPER)
+--   - Single Source of Truth: Liest den autoritativen Listen-Port direkt aus reaper.ini
+--   - Linearer Einmal-Start ohne defer()-Schleife und ohne Subprozess-Pumpen (kein tasklist, kein io.popen, kein os.execute)
+--   - Auto-Exit der Python-Bridge beim Schließen von REAPER via --auto-exit-with-reaper Watchdog
 -- @provides
 --   [main] .
 
@@ -31,10 +31,11 @@ local KEY_LAST_CMD = "BridgeLastCmd"
 local KEY_LAST_STATUS = "BridgeLastStatus"
 local KEY_LAST_LOG = "BridgeLastLog"
 local KEY_PID = "BridgePid"
+local KEY_LAST_PORT = "BridgeLastPort"
 local is_windows = (reaper.GetOS():match("Win") ~= nil)
 
 -- ------------------------------------------------------------------------------
--- Hilfsfunktionen: Dateisystem & Prozesse
+-- Hilfsfunktionen: Dateisystem & Pfade
 -- ------------------------------------------------------------------------------
 local function file_exists(path)
   if not path or path == "" then return false end
@@ -87,12 +88,12 @@ local function locate_bridge_script()
     end
   end
 
-  -- 3. Feste Workspace- & REAPER-Standardpfade prüfen
+  -- 3. REAPER-Standardpfade & ReaPack-Data-Verzeichnis prüfen
+  local res_path = reaper.GetResourcePath()
   local standard_candidates = {
-    "f:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/bridge/bridge.py",
-    "F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/bridge/bridge.py",
-    reaper.GetResourcePath() .. "/Scripts/bridge/bridge.py",
-    reaper.GetResourcePath() .. "/Scripts/UlanziD100H/bridge/bridge.py"
+    res_path .. "/Data/bridge/bridge.py",
+    res_path .. "/Scripts/bridge/bridge.py",
+    res_path .. "/Scripts/UlanziD100H/bridge/bridge.py"
   }
   for _, cand in ipairs(standard_candidates) do
     if file_exists(cand) then
@@ -127,7 +128,94 @@ local function log_bridge_action(msg)
 end
 
 -- ------------------------------------------------------------------------------
--- PythonW Executable lokalisieren (ExtState -> Venv -> System-PATH -> Fallback)
+-- ConfigSync Modul einbinden (reaper.ini als Single Source of Truth)
+-- ------------------------------------------------------------------------------
+local function get_config_sync_module()
+  local script_source = debug.getinfo(1, "S").source
+  if script_source and script_source:sub(1, 1) == "@" then
+    local this_dir = get_directory(script_source:sub(2))
+    local sync_candidates = {
+      this_dir .. "/FK_UlanziD100H_ConfigSync.lua",
+      reaper.GetResourcePath() .. "/Scripts/FK_UlanziD100H_ConfigSync.lua"
+    }
+    for _, sc in ipairs(sync_candidates) do
+      if file_exists(sc) then
+        local ok, mod = pcall(dofile, sc)
+        if ok and type(mod) == "table" and mod.sync_configuration then
+          return mod
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- ------------------------------------------------------------------------------
+-- OSC-Port aus reaper.ini ermitteln (mit kaskadierenden Fallbacks)
+-- ------------------------------------------------------------------------------
+local function resolve_osc_port()
+  local ConfigSync = get_config_sync_module()
+  if ConfigSync then
+    local res = ConfigSync.sync_configuration(bridge_script)
+    if res and res.effective_port then
+      return res.effective_port
+    end
+  end
+
+  -- Direkte reaper.ini Abfrage als robuster Fallback
+  local ini_file = reaper.get_ini_file()
+  if ini_file and file_exists(ini_file) then
+    local f = io.open(ini_file, "r")
+    if f then
+      local in_reaper = false
+      for line in f:lines() do
+        local trimmed = line:match("^%s*(.-)%s*$")
+        if trimmed:sub(1, 1) == "[" then
+          in_reaper = (trimmed:lower() == "[reaper]")
+        elseif in_reaper and trimmed:lower():sub(1, 6) == "csurf_" then
+          if trimmed:lower():find("ulanzi") and trimmed:find("OSC") then
+            -- Port ermitteln
+            local port_match = trimmed:match('OSC%s+"[^"]+"%s+%d+%s+(%d+)')
+            local p = tonumber(port_match)
+            if p and p >= 1024 and p <= 65535 then
+              f:close()
+              reaper.SetExtState(SECTION_NAME, "osc_port", tostring(p), true)
+              return p
+            end
+          end
+        end
+      end
+      f:close()
+    end
+  end
+
+  -- Fallback auf REAPER ExtState
+  local saved_port = tonumber(reaper.GetExtState(SECTION_NAME, "osc_port"))
+  if saved_port and saved_port >= 1024 and saved_port <= 65535 then
+    return saved_port
+  end
+
+  -- Fallback auf bridge/config.json
+  if bridge_dir and bridge_dir ~= "" then
+    local cfg_file = bridge_dir .. "/config.json"
+    if file_exists(cfg_file) then
+      local f = io.open(cfg_file, "r")
+      if f then
+        local c = f:read("*a")
+        f:close()
+        local p = tonumber(c:match('"reaper_port"%s*:%s*(%d+)'))
+        if p and p >= 1024 and p <= 65535 then
+          return p
+        end
+      end
+    end
+  end
+
+  return 8000
+end
+
+-- ------------------------------------------------------------------------------
+-- PythonW Executable lokalisieren (ExtState -> Venv -> Standardpfade -> Fallback)
 -- ------------------------------------------------------------------------------
 local function find_pythonw_executable()
   -- 1. Benutzerdefinierter Pfad aus ExtState
@@ -137,9 +225,20 @@ local function find_pythonw_executable()
   end
 
   if not is_windows then
-    -- macOS / Linux
+    -- macOS: .venv/bin/python3 -> Homebrew / System python3 -> Fallback
     local venv_py = bridge_dir .. "/.venv/bin/python3"
     if file_exists(venv_py) then return normalize_path(venv_py) end
+    local mac_py = {
+      "/opt/homebrew/bin/python3",
+      "/usr/local/bin/python3",
+      "/usr/bin/python3"
+    }
+    for _, p in ipairs(mac_py) do
+      if file_exists(p) then
+        reaper.SetExtState(SECTION_NAME, KEY_PYTHON_PATH, p, true)
+        return p
+      end
+    end
     return "python3"
   end
 
@@ -148,31 +247,7 @@ local function find_pythonw_executable()
   local venv_py = bridge_dir .. "/.venv/Scripts/pythonw.exe"
   if file_exists(venv_py) then return normalize_path(venv_py) end
 
-  -- 3. where pythonw.exe über Shell prüfen
-  local handle = io.popen('where pythonw.exe 2>nul')
-  if handle then
-    local out = handle:read("*l")
-    handle:close()
-    if out and out ~= "" and file_exists(out) then
-      local norm = normalize_path(out)
-      reaper.SetExtState(SECTION_NAME, KEY_PYTHON_PATH, norm, true)
-      return norm
-    end
-  end
-
-  -- 4. where pyw.exe prüfen
-  local handle_pyw = io.popen('where pyw.exe 2>nul')
-  if handle_pyw then
-    local out = handle_pyw:read("*l")
-    handle_pyw:close()
-    if out and out ~= "" and file_exists(out) then
-      local norm = normalize_path(out)
-      reaper.SetExtState(SECTION_NAME, KEY_PYTHON_PATH, norm, true)
-      return norm
-    end
-  end
-
-  -- 5. Standard-Installationspfade auf Windows prüfen
+  -- 3. Standard-Installationspfade auf Windows prüfen (ohne io.popen/Shell-Aufruf)
   local standard_py = {
     "C:/Python314/pythonw.exe",
     "C:/Python313/pythonw.exe",
@@ -190,12 +265,11 @@ local function find_pythonw_executable()
     end
   end
 
-  -- 6. Fallback auf Namen im PATH
   return "pythonw"
 end
 
 -- ------------------------------------------------------------------------------
--- PID- & Prozessprüfungen
+-- PID-Datei rein über Dateisystem lesen (kein tasklist, keine Subprozesse)
 -- ------------------------------------------------------------------------------
 local function read_bridge_pid()
   if not pid_file or not file_exists(pid_file) then return nil end
@@ -204,53 +278,16 @@ local function read_bridge_pid()
   local content = f:read("*a")
   f:close()
   local pid = tonumber(content:match("%d+"))
-  return pid
-end
-
-local function is_process_alive(pid)
-  if not pid or pid <= 0 then return false end
-  if is_windows then
-    -- tasklist Prüfung mit Exit-Code
-    local cmd = 'tasklist /FI "PID eq ' .. tostring(pid) .. '" 2>nul | findstr /I "' .. tostring(pid) .. '" >nul'
-    local res = os.execute(cmd)
-    return (res == 0 or res == true)
-  else
-    local cmd = 'kill -0 ' .. tostring(pid) .. ' 2>/dev/null'
-    local res = os.execute(cmd)
-    return (res == 0 or res == true)
+  if pid and pid > 0 then
+    return pid
   end
+  return nil
 end
 
 -- ------------------------------------------------------------------------------
--- Bridge beenden (atexit & Cleanup)
+-- Einmaliger linearer Bridge-Start (ohne defer-Schleife, ohne tasklist)
 -- ------------------------------------------------------------------------------
-local function stop_bridge_process()
-  local pid = read_bridge_pid()
-  if not pid then
-    local ext_pid = tonumber(reaper.GetExtState(SECTION_NAME, KEY_PID))
-    if ext_pid and ext_pid > 0 then pid = ext_pid end
-  end
-
-  if pid and is_process_alive(pid) then
-    if is_windows then
-      os.execute('taskkill /F /PID ' .. tostring(pid) .. ' >nul 2>&1')
-    else
-      os.execute('kill -9 ' .. tostring(pid) .. ' >/dev/null 2>&1')
-    end
-    log_bridge_action(string.format("Bridge-Prozess (PID %d) erfolgreich beendet.", pid))
-  end
-
-  if pid_file and file_exists(pid_file) then
-    os.remove(pid_file)
-  end
-  reaper.SetExtState(SECTION_NAME, KEY_PID, "", true)
-  reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, "Gestoppt", true)
-end
-
--- ------------------------------------------------------------------------------
--- Bridge starten (mit erzwungenem cwd, absolutem pythonw-Pfad & PID-Tracking)
--- ------------------------------------------------------------------------------
-local function start_bridge_process(force_restart)
+local function start_bridge_once()
   if not bridge_script or not file_exists(bridge_script) then
     local err = "[FEHLER] bridge.py wurde nicht gefunden!"
     reaper.ShowConsoleMsg("[Ulanzi D100H Lifecycle] " .. err .. "\n")
@@ -259,114 +296,33 @@ local function start_bridge_process(force_restart)
     return false
   end
 
+  -- Konfiguration einmalig gegen reaper.ini synchronisieren
+  local port = resolve_osc_port()
+
+  -- Einmalig per io.open prüfen, ob bereits eine gültige bridge.pid existiert
   local existing_pid = read_bridge_pid()
   if existing_pid then
-    if is_process_alive(existing_pid) then
-      if not force_restart then
-        -- Läuft bereits aktiv
-        reaper.SetExtState(SECTION_NAME, KEY_PID, tostring(existing_pid), true)
-        reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, string.format("Läuft aktiv (PID %d)", existing_pid), true)
-        return true
-      else
-        -- Gezielter Neustart gewünscht
-        stop_bridge_process()
-      end
-    else
-      -- Verwaiste PID bereinigen!
-      log_bridge_action(string.format("Verwaiste PID %d bereinigt (Prozess war inaktiv).", existing_pid))
-      if pid_file and file_exists(pid_file) then
-        os.remove(pid_file)
-      end
-    end
+    reaper.SetExtState(SECTION_NAME, KEY_PID, tostring(existing_pid), true)
+    reaper.SetExtState(SECTION_NAME, KEY_LAST_PORT, tostring(port), true)
+    reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, string.format("Läuft aktiv (PID %d, Port %d)", existing_pid, port), true)
+    log_bridge_action(string.format("Gültige bridge.pid gefunden (PID %d, Port %d). Überspringe Doppelstart.", existing_pid, port))
+    return true
   end
 
   local py_exe = find_pythonw_executable()
-  local launch_cmd = ""
+  local pythonw_path = is_windows and py_exe:gsub("/", "\\") or py_exe
+  local bridge_path = is_windows and bridge_script:gsub("/", "\\") or bridge_script
+  local cmd = '"' .. pythonw_path .. '" "' .. bridge_path .. '" --port ' .. tostring(port) .. ' --auto-exit-with-reaper'
 
-  if is_windows then
-    local win_bridge_dir = bridge_dir:gsub("/", "\\")
-    local win_bridge_script = bridge_script:gsub("/", "\\")
-    local win_py = py_exe:gsub("/", "\\")
-    
-    -- Erzwungener Wechsel in das Bridge-Verzeichnis (cwd) und fensterloser Start via start "" /B
-    if win_py:find(" ") then
-      launch_cmd = string.format('cmd.exe /c "cd /d "%s" && start "" /B "%s" "%s" --auto-exit-with-reaper"', win_bridge_dir, win_py, win_bridge_script)
-    else
-      launch_cmd = string.format('cmd.exe /c "cd /d "%s" && start "" /B %s "%s" --auto-exit-with-reaper"', win_bridge_dir, win_py, win_bridge_script)
-    end
-  else
-    launch_cmd = string.format('cd "%s" && %s "%s" --auto-exit-with-reaper >/dev/null 2>&1 &', bridge_dir, py_exe, bridge_script)
-  end
+  reaper.SetExtState(SECTION_NAME, KEY_LAST_CMD, cmd, true)
+  reaper.SetExtState(SECTION_NAME, KEY_LAST_PORT, tostring(port), true)
+  reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, string.format("Startbefehl gesendet (Port %d)", port), true)
+  log_bridge_action(string.format("Einmaliger Hintergrundstart via ExecProcess (Port %d): %s", port, cmd))
 
-  reaper.SetExtState(SECTION_NAME, KEY_LAST_CMD, launch_cmd, true)
-  log_bridge_action("Startbefehl ausgeführt: " .. launch_cmd)
-
-  os.execute(launch_cmd)
-
-  -- Kurze Pause für PID-Erstellung
-  local start_time = os.clock()
-  local new_pid = nil
-  while (os.clock() - start_time) < 0.8 do
-    new_pid = read_bridge_pid()
-    if new_pid and is_process_alive(new_pid) then break end
-  end
-
-  if new_pid and is_process_alive(new_pid) then
-    reaper.SetExtState(SECTION_NAME, KEY_PID, tostring(new_pid), true)
-    reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, string.format("Erfolgreich gestartet (PID %d)", new_pid), true)
-    log_bridge_action(string.format("Bridge erfolgreich aktiv mit PID %d.", new_pid))
-  else
-    reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, "Startbefehl abgesetzt (Prüfung ausstehend)", true)
-    log_bridge_action("Startbefehl gesendet. PID-Erstellung wird im nächsten Defer-Zyklus verifiziert.")
-  end
-
+  -- Genauer Einmal-Start im Hintergrund; bridge.py beendet sich per --auto-exit-with-reaper selbst
+  reaper.ExecProcess(cmd, -2)
   return true
 end
 
--- ------------------------------------------------------------------------------
--- Action Toolbar State & Lifecycle Registrierung
--- ------------------------------------------------------------------------------
-local _, _, sec, cmd = reaper.get_action_context()
-local has_cmd = (sec and cmd and sec >= 0 and cmd > 0)
-
-if has_cmd then
-  reaper.SetToggleCommandState(sec, cmd, 1)
-  reaper.RefreshToolbar2(sec, cmd)
-end
-
--- Beim Beenden von REAPER oder Skript-Stopp die Bridge sauber beenden
-reaper.atexit(function()
-  stop_bridge_process()
-  if has_cmd then
-    reaper.SetToggleCommandState(sec, cmd, 0)
-    reaper.RefreshToolbar2(sec, cmd)
-  end
-end)
-
--- Starte Bridge beim Laden dieses Skripts
-start_bridge_process(false)
-
--- ------------------------------------------------------------------------------
--- Schlanke Defer-Schleife (hält das Skript aktiv und überwacht die Bridge)
--- ------------------------------------------------------------------------------
-local tick_count = 0
-local function main_loop()
-  tick_count = tick_count + 1
-
-  -- Alle ~180 Ticks (ca. 6 Sekunden bei 30Hz) prüfen ob Bridge noch lebt
-  if tick_count % 180 == 0 then
-    local current_pid = read_bridge_pid()
-    if not (current_pid and is_process_alive(current_pid)) then
-      -- Automatische Bereinigung und Neustart falls REAPER noch geöffnet ist
-      start_bridge_process(false)
-    else
-      reaper.SetExtState(SECTION_NAME, KEY_PID, tostring(current_pid), true)
-      reaper.SetExtState(SECTION_NAME, KEY_LAST_STATUS, string.format("Läuft aktiv (PID %d)", current_pid), true)
-    end
-  end
-
-  reaper.defer(main_loop)
-end
-
--- Defer starten
-reaper.defer(main_loop)
+-- Linearer Einmal-Durchlauf ohne defer-Schleife und ohne atexit-Cleanup
+start_bridge_once()

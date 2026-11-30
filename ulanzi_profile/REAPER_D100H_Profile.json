@@ -1,10 +1,10 @@
 {
   "profileInfo": {
     "name": "REAPER DAW Controller",
-    "version": "1.1.0",
+    "version": "1.2.1",
     "device": "Ulanzi D100H",
     "generator": "FK_UlanziD100H_Profile_Generator",
-    "timestamp": "2026-11-28 17:19:43",
+    "timestamp": "2026-11-29 15:22:28",
     "author": "Frank Kuempel (FK)",
     "license": "MIT",
     "description": "Vollständige 26-Eingänge Hotkey-Matrix für den Ulanzi D100H Hardware-Controller (Dial + 7 Tasten mit Single/Double/Triple Press)"
@@ -109,7 +109,7 @@
         "shift"
       ],
       "key": "F18",
-      "osc_address": "/ulanzi/button/1/single",
+      "osc_address": "/ulanzi/button/single/1",
       "osc_value": 1.0,
       "reaper_action": "1007 (Transport: Play)",
       "desc": "Wiedergabe starten"
@@ -127,7 +127,7 @@
         "shift"
       ],
       "key": "F19",
-      "osc_address": "/ulanzi/button/2/single",
+      "osc_address": "/ulanzi/button/single/2",
       "osc_value": 1.0,
       "reaper_action": "1016 (Transport: Stop)",
       "desc": "Wiedergabe stoppen"
@@ -145,7 +145,7 @@
         "shift"
       ],
       "key": "F20",
-      "osc_address": "/ulanzi/button/3/single",
+      "osc_address": "/ulanzi/button/single/3",
       "osc_value": 1.0,
       "reaper_action": "1013 (Transport: Record)",
       "desc": "Aufnahme starten"
@@ -163,7 +163,7 @@
         "shift"
       ],
       "key": "F21",
-      "osc_address": "/ulanzi/button/4/single",
+      "osc_address": "/ulanzi/button/single/4",
       "osc_value": 1.0,
       "reaper_action": "40364 (Options: Toggle metronome)",
       "desc": "Metronom ein/ausschalten"
@@ -181,7 +181,7 @@
         "shift"
       ],
       "key": "F22",
-      "osc_address": "/ulanzi/button/5/single",
+      "osc_address": "/ulanzi/button/single/5",
       "osc_value": 1.0,
       "reaper_action": "40757 (Item: Split items at edit cursor)",
       "desc": "Item am Edit-Cursor schneiden"
@@ -199,7 +199,7 @@
         "shift"
       ],
       "key": "F23",
-      "osc_address": "/ulanzi/button/6/single",
+      "osc_address": "/ulanzi/button/single/6",
       "osc_value": 1.0,
       "reaper_action": "40029 (Edit: Undo)",
       "desc": "Rückgängig"
@@ -217,7 +217,7 @@
         "shift"
       ],
       "key": "F24",
-      "osc_address": "/ulanzi/button/7/single",
+      "osc_address": "/ulanzi/button/single/7",
       "osc_value": 1.0,
       "reaper_action": "40030 (Edit: Redo)",
       "desc": "Wiederholen"
@@ -235,7 +235,7 @@
         "win"
       ],
       "key": "F13",
-      "osc_address": "/ulanzi/button/1/double",
+      "osc_address": "/ulanzi/button/double/1",
       "osc_value": 1.0,
       "reaper_action": "40042 (Transport: Go to start of project)",
       "desc": "Zum Projektanfang springen"
@@ -253,7 +253,7 @@
         "win"
       ],
       "key": "F14",
-      "osc_address": "/ulanzi/button/2/double",
+      "osc_address": "/ulanzi/button/double/2",
       "osc_value": 1.0,
       "reaper_action": "40043 (Transport: Go to end of project)",
       "desc": "Zum Projektende springen"
@@ -271,7 +271,7 @@
         "win"
       ],
       "key": "F15",
-      "osc_address": "/ulanzi/button/3/double",
+      "osc_address": "/ulanzi/button/double/3",
       "osc_value": 1.0,
       "reaper_action": "1068 (Options: Toggle repeat loop)",
       "desc": "Loop-Wiedergabe ein/ausschalten"
@@ -289,7 +289,7 @@
         "win"
       ],
       "key": "F16",
-      "osc_address": "/ulanzi/button/4/double",
+      "osc_address": "/ulanzi/button/double/4",
       "osc_value": 1.0,
       "reaper_action": "40157 (Markers: Insert marker at current position)",
       "desc": "Marker an Cursor-Position setzen"
@@ -307,7 +307,7 @@
         "win"
       ],
       "key": "F17",
-      "osc_address": "/ulanzi/button/5/double",
+      "osc_address": "/ulanzi/button/double/5",
       "osc_value": 1.0,
       "reaper_action": "40612 (Item: Set item start to edit cursor)",
       "desc": "Item-Start an Cursor anpassen (Trim left)"
@@ -325,7 +325,7 @@
         "win"
       ],
       "key": "F18",
-      "osc_address": "/ulanzi/button/6/double",
+      "osc_address": "/ulanzi/button/double/6",
       "osc_value": 1.0,
       "reaper_action": "40286 (Track: Go to previous track)",
       "desc": "Vorherigen Track auswählen"
@@ -343,7 +343,7 @@
         "win"
       ],
       "key": "F19",
-      "osc_address": "/ulanzi/button/7/double",
+      "osc_address": "/ulanzi/button/double/7",
       "osc_value": 1.0,
       "reaper_action": "40285 (Track: Go to next track)",
       "desc": "Nächsten Track auswählen"
@@ -361,7 +361,7 @@
         "win"
       ],
       "key": "F13",
-      "osc_address": "/ulanzi/button/1/triple",
+      "osc_address": "/ulanzi/button/triple/1",
       "osc_value": 1.0,
       "reaper_action": "6 (Track: Toggle mute for selected tracks)",
       "desc": "Mute für gewählte Tracks umschalten"
@@ -379,7 +379,7 @@
         "win"
       ],
       "key": "F14",
-      "osc_address": "/ulanzi/button/2/triple",
+      "osc_address": "/ulanzi/button/triple/2",
       "osc_value": 1.0,
       "reaper_action": "7 (Track: Toggle solo for selected tracks)",
       "desc": "Solo für gewählte Tracks umschalten"
@@ -397,7 +397,7 @@
         "win"
       ],
       "key": "F15",
-      "osc_address": "/ulanzi/button/3/triple",
+      "osc_address": "/ulanzi/button/triple/3",
       "osc_value": 1.0,
       "reaper_action": "9 (Track: Toggle record arm for selected tracks)",
       "desc": "Aufnahmebereitschaft (RecArm) umschalten"
@@ -415,7 +415,7 @@
         "win"
       ],
       "key": "F16",
-      "osc_address": "/ulanzi/button/4/triple",
+      "osc_address": "/ulanzi/button/triple/4",
       "osc_value": 1.0,
       "reaper_action": "40293 (Track: View FX chain for current track)",
       "desc": "FX-Kette des aktuellen Tracks öffnen"
@@ -433,7 +433,7 @@
         "win"
       ],
       "key": "F17",
-      "osc_address": "/ulanzi/button/5/triple",
+      "osc_address": "/ulanzi/button/triple/5",
       "osc_value": 1.0,
       "reaper_action": "40006 (Item: Remove items)",
       "desc": "Ausgewählte Items löschen"
@@ -451,7 +451,7 @@
         "win"
       ],
       "key": "F18",
-      "osc_address": "/ulanzi/button/6/triple",
+      "osc_address": "/ulanzi/button/triple/6",
       "osc_value": 1.0,
       "reaper_action": "1011 (View: Zoom out horizontal)",
       "desc": "Horizontal herauszoomen"
@@ -469,7 +469,7 @@
         "win"
       ],
       "key": "F19",
-      "osc_address": "/ulanzi/button/7/triple",
+      "osc_address": "/ulanzi/button/triple/7",
       "osc_value": 1.0,
       "reaper_action": "1012 (View: Zoom in horizontal)",
       "desc": "Horizontal hineinzoomen"
