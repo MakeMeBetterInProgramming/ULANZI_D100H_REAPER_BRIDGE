@@ -2,16 +2,16 @@
 <!-- ==============================================================================
      Dateipfad: reapack/index.xml
      Zweck:     Lokaler ReaPack Offline-Repository-Index mit file:/// URIs
-     Generiert: 2026-11-28 13:36:48
+     Generiert: 2026-11-28 13:44:23
      ============================================================================== -->
-<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128123648">
+<index version="1" name="Ulanzi D100H OSC Bridge (Local)" commit="20261128124423">
   <category name="Scripts">
     <reapack name="FK_UlanziD100H_OSC_Manager.lua" type="script" desc="Ulanzi D100H OSC Manager">
       <metadata>
         <description>Ulanzi D100H OSC Manager</description>
       </metadata>
-      <version name="1.0.1" author="Florian Kümmerle (FK)" time="2026-11-28T12:36:48Z">
-        <changelog>Fix: Remove invalid JOG token and consolidate into standard SCRUB patterns</changelog>
+      <version name="1.0.2" author="Frank Kuempel (FK)" time="2026-11-28T12:44:23Z">
+        <changelog>Repository-weite Konsistenz &amp; REAPER-OSC-Syntax (ZOOM_X, ZOOM_Y, SCROLL_X, SCROLL_Y, TRACK_REC_ARM, ACTION)</changelog>
         <source main="main" file="Scripts/FK_UlanziD100H_OSC_Manager.lua">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua</source>
         <source file="OSC/UlanziD100H.ReaperOSC" type="data">file:///F:/MAKER/ANTIGRAVITY/ULANZI_DH100_REAPER/reapack/OSC/UlanziD100H.ReaperOSC</source>
       </version>

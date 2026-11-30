@@ -309,5 +309,5 @@ Der native Windows-Hook (`WH_KEYBOARD_LL`) fängt die Hotkeys auf Systemebene ab
 ---
 
 ## Lizenz
-MIT License — Copyright (c) 2026 Florian Kümmerle.
+MIT License — Copyright (c) 2026 Frank Kuempel.
 100 % lokale und freie Nutzung für private und kommerzielle Audio-Produktion.

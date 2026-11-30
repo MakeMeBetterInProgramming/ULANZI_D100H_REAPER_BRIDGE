@@ -2,9 +2,9 @@
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
 # Zweck:     Offline-Indexer zur lokalen Generierung der ReaPack index.xml (file:/// URIs)
-# Version:   1.0.1
-# Stand:     2026-11-28 13:23:04
-# Autor:     Florian Kümmerle (FK)
+# Version:   1.0.2
+# Stand:     2026-11-28 13:42:15
+# Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
@@ -35,9 +35,9 @@ def parse_reapack_header(file_path: str) -> dict:
     """Parst die ReaPack-Metadaten aus den Kopfzeilen einer Datei."""
     metadata = {
         "description": "",
-        "author": "Florian Kümmerle (FK)",
-        "version": "1.0.0",
-        "changelog": "Lokale Version",
+        "author": "Frank Kuempel (FK)",
+        "version": "1.0.2",
+        "changelog": "Repository-weite Konsistenz & REAPER-OSC-Syntax (ZOOM_X, ZOOM_Y, SCROLL_X, SCROLL_Y, TRACK_REC_ARM, ACTION)",
         "about": "",
         "provides": []
     }

@@ -1,9 +1,9 @@
 # ==============================================================================
 # Dateipfad: tests/verify_project.py
 # Zweck:     Projektweite Verifikationssuite für XML, JSON, Python & Lua
-# Version:   1.0.0
-# Stand:     2026-11-28 13:05:28
-# Autor:     Florian Kümmerle (FK)
+# Version:   1.0.2
+# Stand:     2026-11-28 13:42:15
+# Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 import xml.etree.ElementTree as ET

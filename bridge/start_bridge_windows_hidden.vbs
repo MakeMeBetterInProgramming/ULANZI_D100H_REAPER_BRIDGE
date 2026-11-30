@@ -1,8 +1,9 @@
 ' ==============================================================================
 ' Dateipfad: bridge/start_bridge_windows_hidden.vbs
 ' Zweck:     Startet die Ulanzi D100H OSC Bridge voellig unsichtbar im Hintergrund
-' Version:   1.0.0
-' Stand:     2026-11-28 13:05:28
+' Version:   1.0.2
+' Stand:     2026-11-28 13:42:15
+' Autor:     Frank Kuempel (FK)
 ' ==============================================================================
 Set WshShell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")

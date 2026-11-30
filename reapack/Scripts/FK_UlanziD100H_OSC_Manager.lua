@@ -1,15 +1,15 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.0.1
--- Stand:     2026-11-28 13:35:25
--- Autor:     Florian Kümmerle (FK)
+-- Version:   1.0.2
+-- Stand:     2026-11-28 13:42:15
+-- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
--- @author Florian Kümmerle (FK)
--- @version 1.0.1
--- @changelog Fix: Remove invalid JOG token and consolidate into standard SCRUB patterns
+-- @author Frank Kuempel (FK)
+-- @version 1.0.2
+-- @changelog Repository-weite Konsistenz & REAPER-OSC-Syntax (ZOOM_X, ZOOM_Y, SCROLL_X, SCROLL_Y, TRACK_REC_ARM, ACTION)
 -- @about
 --   # Ulanzi D100H OSC Manager
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
@@ -449,7 +449,7 @@ local function install_osc_pattern_file()
   local content = [[# ==============================================================================
 # Dateipfad: OSC/UlanziD100H.ReaperOSC
 # Zweck:     REAPER OSC Pattern-Konfigurationsdatei für Ulanzi D100H Controller
-# Version:   1.0.0
+# Version:   1.0.2
 # Generiert: ]] .. os.date("%Y-%m-%d %H:%M:%S") .. [[
 # ==============================================================================
 
@@ -472,28 +472,22 @@ REPEAT          t/repeat        b/repeat        t/ulanzi/button/repeat
 SCRUB           r/scrub         r/ulanzi/dial/step      r/ulanzi/dial/scrub     r/ulanzi/dial/jog       r/jog
 
 # Zoom-Steuerung (Horizontal & Vertikal)
-ZOOM_X-         r/zoom/x        b/zoom/x/-      r/ulanzi/dial/zoom_x
-ZOOM_X+         r/zoom/x        b/zoom/x/+      r/ulanzi/dial/zoom_x
-ZOOM_Y-         r/zoom/y        b/zoom/y/-      r/ulanzi/dial/zoom_y
-ZOOM_Y+         r/zoom/y        b/zoom/y/+      r/ulanzi/dial/zoom_y
+ZOOM_X          r/zoom/x        b/zoom/x        r/ulanzi/dial/zoom_x
+ZOOM_Y          r/zoom/y        b/zoom/y        r/ulanzi/dial/zoom_y
 
 # Timeline-Scrollen
-SCROLL_X-       r/scroll/x      b/scroll/x/-    r/ulanzi/dial/scroll_x
-SCROLL_X+       r/scroll/x      b/scroll/x/+    r/ulanzi/dial/scroll_x
-SCROLL_Y-       r/scroll/y      b/scroll/y/-    r/ulanzi/dial/scroll_y
-SCROLL_Y+       r/scroll/y      b/scroll/y/+    r/ulanzi/dial/scroll_y
+SCROLL_X        r/scroll/x      b/scroll/x      r/ulanzi/dial/scroll_x
+SCROLL_Y        r/scroll/y      b/scroll/y      r/ulanzi/dial/scroll_y
 
-# Ausgewählter Track (Volume, Pan, Mute, Solo)
+# Ausgewählter Track (Volume, Pan, Mute, Solo, Rec-Arm)
 TRACK_VOLUME    n/track/volume  r/track/volume  r/ulanzi/dial/volume    n/track/@/volume    r/track/@/volume
 TRACK_PAN       n/track/pan     r/track/pan     r/ulanzi/dial/pan       n/track/@/pan       r/track/@/pan
 TRACK_MUTE      t/track/mute    b/track/mute    t/track/@/mute
 TRACK_SOLO      t/track/solo    b/track/solo    t/track/@/solo
-TRACK_RECARM    t/track/recarm  b/track/recarm  t/track/@/recarm
+TRACK_REC_ARM   t/track/recarm  b/track/recarm  t/track/@/recarm
 
 # Universelle REAPER Action-Trigger
-ACTION          i/action        t/action/@      i/action/@      s/action/@      s/action/str
-ACTION          t/ulanzi/action/@   i/ulanzi/action/@   s/ulanzi/action/@
-ACTION          t/ulanzi/button/@   i/ulanzi/button/@
+ACTION          t/action/@      s/action/str    t/ulanzi/action/@       s/ulanzi/action/str     t/ulanzi/button/@
 ]]
 
   f:write(content)

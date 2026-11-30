@@ -2,9 +2,9 @@
 # ==============================================================================
 # Dateipfad: bridge/bridge.py
 # Zweck:     Cross-Platform HID-zu-OSC Bridge für Ulanzi D100H & REAPER DAW
-# Version:   1.0.0
-# Stand:     2026-11-28 13:05:28
-# Autor:     Florian Kümmerle (FK)
+# Version:   1.0.2
+# Stand:     2026-11-28 13:42:15
+# Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
@@ -262,10 +262,16 @@ class UlanziOSCBridge:
         else:
             # Button oder Dial Press
             address = mapping.get("osc_address", "/action/1007")
-            arg_val = float(mapping.get("osc_arg", 1.0))
-            self.osc_client.send_message(address, arg_val)
+            raw_arg = mapping.get("osc_arg", 1.0)
+            if isinstance(raw_arg, str):
+                self.osc_client.send_message(address, raw_arg)
+                arg_display = f'"{raw_arg}"'
+            else:
+                arg_val = float(raw_arg)
+                self.osc_client.send_message(address, arg_val)
+                arg_display = str(arg_val)
             if self.verbose or self.test_mode:
-                print(f"[BUTTON] {input_key.upper()} -> {address} {arg_val} ({desc})")
+                print(f"[BUTTON] {input_key.upper()} -> {address} {arg_display} ({desc})")
 
     def run_windows_native_hook(self):
         """Installiert einen systemweiten Low-Level-Tastatur-Hook unter Windows mit Blockierung."""
