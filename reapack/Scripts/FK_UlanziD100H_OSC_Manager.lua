@@ -1,17 +1,17 @@
 -- ==============================================================================
 -- Dateipfad: reapack/Scripts/FK_UlanziD100H_OSC_Manager.lua
 -- Zweck:     ReaImGui Konfigurations-Manager & Profil-Generator für Ulanzi D100H
--- Version:   1.6.0
--- Stand:     2026-11-30 17:22:00
+-- Version:   1.6.1
+-- Stand:     2026-11-30 18:17:00
 -- Autor:     Frank Kuempel (FK)
 -- Lizenz:    MIT
 -- ==============================================================================
 -- @description Ulanzi D100H OSC Manager
 -- @author Frank Kuempel (FK)
--- @version 1.6.0
--- @changelog v1.6.0: macOS-Support, GitHub-ReaPack-Migration & zweisprachige Benutzeroberfläche (DE/EN)
+-- @version 1.6.1
+-- @changelog v1.6.1: Fix Windows-Dateidialoge (Backslash-Normalisierung & Fallback), ReaPack-Bridge-Auslieferung im Scripts-Ordner & Auto-Detect-Priorisierung
 -- @about
---   # Ulanzi D100H OSC Manager (v1.6.0)
+--   # Ulanzi D100H OSC Manager (v1.6.1)
 --   Interaktives ReaImGui-Konfigurationsfenster zur perfekten Integration des
 --   Ulanzi D100H Hardware-Controllers (Drehregler mit Push + 7 Tasten) in REAPER
 --   unter Windows und macOS.
@@ -33,9 +33,9 @@
 --   [main] FK_UlanziD100H_Bridge_AutoLifecycle.lua
 --   [nomain] FK_UlanziD100H_ConfigSync.lua
 --   [data] ../OSC/UlanziD100H.ReaperOSC
---   [data] ../../bridge/bridge.py
---   [data] ../../bridge/config.json
---   [data] ../../bridge/requirements.txt
+--   [nomain] ../../bridge/bridge.py
+--   [nomain] ../../bridge/config.json
+--   [nomain] ../../bridge/requirements.txt
 
 -- ------------------------------------------------------------------------------
 -- 0. Plattform-Erkennung (Windows & macOS) & Zentrale i18n-Tabelle (DE / EN)
@@ -62,8 +62,8 @@ local I18N = {
                         "5. Starte dieses Skript danach erneut.\n\n" ..
                         "Möchtest du das REAPER-Ressourcenverzeichnis öffnen?",
     -- Hauptfenster & Header
-    window_title = "Ulanzi D100H OSC Manager v1.6.0",
-    header_title = "Ulanzi D100H Hardware-Controller / REAPER OSC Bridge (v1.6.0)",
+    window_title = "Ulanzi D100H OSC Manager v1.6.1",
+    header_title = "Ulanzi D100H Hardware-Controller / REAPER OSC Bridge (v1.6.1)",
     header_subtitle = "Bidirektionale OSC-Integration mit Drehregler-Beschleunigung & Hotkey-Unterdrückung.",
     lang_label = "Sprache:",
     -- Tabs
@@ -71,7 +71,7 @@ local I18N = {
     tab_osc = "OSC & Bridge-Status",
     tab_help = "Schnellstart-Anleitung",
     -- Presets
-    presets_section = "Ergonomische Workflow-Presets (v1.6.0):",
+    presets_section = "Ergonomische Workflow-Presets (v1.6.1):",
     preset_1 = "1 - Tracking & Aufnahme",
     preset_2 = "2 - Schnitt & Arrangement (Editing)",
     preset_3 = "3 - Mixing & Automation",
@@ -152,6 +152,10 @@ local I18N = {
     sec_bridge_proc = "[Python OSC-Bridge Prozess & Autostart]",
     lbl_bridge_path = "Pfad zu bridge.py",
     btn_find_path = "Pfad suchen",
+    btn_auto_detect = "Auto-Detect",
+    dlg_select_bridge = "bridge.py auswählen",
+    dlg_select_python_win = "pythonw.exe auswählen",
+    dlg_select_python_mac = "python3 auswählen",
     lbl_python_path_win = "Pfad zu pythonw.exe",
     lbl_python_path_mac = "Pfad zu python3",
     btn_find_python = "Python suchen",
@@ -246,8 +250,8 @@ local I18N = {
                         "5. Restart this script afterwards.\n\n" ..
                         "Would you like to open the REAPER resource directory?",
     -- Main window & Header
-    window_title = "Ulanzi D100H OSC Manager v1.6.0",
-    header_title = "Ulanzi D100H Hardware Controller / REAPER OSC Bridge (v1.6.0)",
+    window_title = "Ulanzi D100H OSC Manager v1.6.1",
+    header_title = "Ulanzi D100H Hardware Controller / REAPER OSC Bridge (v1.6.1)",
     header_subtitle = "Bidirectional OSC integration with rotary dial acceleration & hotkey suppression.",
     lang_label = "Language:",
     -- Tabs
@@ -255,7 +259,7 @@ local I18N = {
     tab_osc = "OSC & Bridge Status",
     tab_help = "Quick Start Guide",
     -- Presets
-    presets_section = "Ergonomic Workflow Presets (v1.6.0):",
+    presets_section = "Ergonomic Workflow Presets (v1.6.1):",
     preset_1 = "1 - Tracking & Recording",
     preset_2 = "2 - Editing & Arrangement",
     preset_3 = "3 - Mixing & Automation",
@@ -336,6 +340,10 @@ local I18N = {
     sec_bridge_proc = "[Python OSC Bridge Process & Autostart]",
     lbl_bridge_path = "Path to bridge.py",
     btn_find_path = "Find Path",
+    btn_auto_detect = "Auto-Detect",
+    dlg_select_bridge = "Select bridge.py",
+    dlg_select_python_win = "Select pythonw.exe",
+    dlg_select_python_mac = "Select python3",
     lbl_python_path_win = "Path to pythonw.exe",
     lbl_python_path_mac = "Path to python3",
     btn_find_python = "Find Python",
@@ -1281,12 +1289,95 @@ ACTION          t/action/@      s/action/str    t/ulanzi/action/@       t/ulanzi
 end
 
 -- ------------------------------------------------------------------------------
+-- Plattform-sicherer Dateiauswahl-Dialog (JS_ReaScriptAPI -> nativer REAPER-Dialog)
+-- ------------------------------------------------------------------------------
+local function to_os_path(path)
+  if not path or path == "" then return "" end
+  if IS_WINDOWS then
+    return path:gsub("/", "\\")
+  end
+  return path:gsub("\\", "/")
+end
+
+local function dir_exists(dir_path)
+  if not dir_path or dir_path == "" then return false end
+  local os_dir = to_os_path(dir_path)
+  if reaper.EnumerateFiles and reaper.EnumerateFiles(os_dir, 0) ~= nil then
+    return true
+  end
+  if reaper.EnumerateSubdirectories and reaper.EnumerateSubdirectories(os_dir, 0) ~= nil then
+    return true
+  end
+  return false
+end
+
+local function browse_file_dialog(title, initial_path, extension_filter, fallback_dir)
+  local init_file = ""
+  local init_dir = ""
+
+  if initial_path and initial_path ~= "" then
+    local os_candidate = to_os_path(initial_path)
+    if (reaper.file_exists and reaper.file_exists(os_candidate)) or file_exists(initial_path) then
+      init_file = os_candidate
+      init_dir = to_os_path(get_directory(initial_path))
+    else
+      local parent_dir = get_directory(initial_path)
+      if dir_exists(parent_dir) then
+        init_dir = to_os_path(parent_dir)
+      elseif dir_exists(initial_path) then
+        init_dir = os_candidate
+      end
+    end
+  end
+
+  if init_dir == "" then
+    if fallback_dir and fallback_dir ~= "" and dir_exists(fallback_dir) then
+      init_dir = to_os_path(fallback_dir)
+    else
+      init_dir = IS_WINDOWS and "C:\\" or "/"
+    end
+  end
+
+  -- Unter Windows strikt auf Backslashes normalisieren (verhindert lautlosen Abbruch in GetUserFileNameForRead)
+  local init_path = init_file ~= "" and init_file or init_dir
+  if IS_WINDOWS then
+    init_path = init_path:gsub("/", "\\")
+    init_dir = init_dir:gsub("/", "\\")
+    if init_file == "" and init_path:sub(-1) ~= "\\" then
+      init_path = init_path .. "\\"
+    end
+  end
+
+  if reaper.JS_Dialog_BrowseForOpenFile then
+    local js_filter = ""
+    if extension_filter and extension_filter ~= "" then
+      js_filter = extension_filter:upper() .. " (*." .. extension_filter .. ")\0*." .. extension_filter .. "\0All files (*.*)\0*.*\0"
+    end
+    local js_file = init_file ~= "" and (init_file:match("[^/\\]+$") or "") or ""
+    local retval, selected = reaper.JS_Dialog_BrowseForOpenFile(title, init_dir, js_file, js_filter, false)
+    if retval == 1 and selected and selected ~= "" then
+      return normalize_path(selected)
+    end
+    return nil
+  end
+
+  -- Nativer REAPER-Dateidialog (keine Zusatz-Extensions erforderlich)
+  local ok, selected = reaper.GetUserFileNameForRead(init_path, title, extension_filter or "")
+  if ok and selected and selected ~= "" then
+    return normalize_path(selected)
+  end
+  return nil
+end
+
+-- ------------------------------------------------------------------------------
 -- Bridge-Prozess, PID-Tracking & Autostart Management (Windows & macOS)
 -- ------------------------------------------------------------------------------
-local function find_pythonw_executable(bridge_dir)
-  local custom = reaper.GetExtState("UlanziD100H_OSC", "PythonPath")
-  if custom and custom ~= "" and file_exists(custom) then
-    return normalize_path(custom)
+local function find_pythonw_executable(bridge_dir, ignore_extstate)
+  if not ignore_extstate then
+    local custom = reaper.GetExtState("UlanziD100H_OSC", "PythonPath")
+    if custom and custom ~= "" and file_exists(custom) then
+      return normalize_path(custom)
+    end
   end
 
   if not IS_WINDOWS then
@@ -1352,28 +1443,62 @@ local function find_pythonw_executable(bridge_dir)
   return "pythonw"
 end
 
-local function auto_detect_bridge_path()
+local function auto_detect_bridge_path(force_redetect)
+  local res_path = normalize_path(reaper.GetResourcePath())
+  local res_lower = res_path:lower()
+  local script_source = debug.getinfo(1, "S").source
+  local this_dir = ""
+  if script_source and script_source:sub(1, 1) == "@" then
+    this_dir = normalize_path(get_directory(script_source:sub(2)))
+  end
+
+  -- 1. Priorität: Bridge innerhalb des REAPER-Ressourcenordners (ReaPack-Paketordner unter Scripts/ bzw. Data/)
+  local reapack_candidates = {}
+  if this_dir ~= "" and this_dir:lower():sub(1, #res_lower) == res_lower then
+    table.insert(reapack_candidates, this_dir .. "/bridge/bridge.py")
+    table.insert(reapack_candidates, this_dir .. "/../bridge/bridge.py")
+  end
+  table.insert(reapack_candidates, res_path .. "/Scripts/Ulanzi D100H OSC Bridge/Scripts/bridge/bridge.py")
+  table.insert(reapack_candidates, res_path .. "/Scripts/UlanziD100H/bridge/bridge.py")
+  table.insert(reapack_candidates, res_path .. "/Scripts/bridge/bridge.py")
+  table.insert(reapack_candidates, res_path .. "/Data/bridge/bridge.py")
+
   local saved_path = reaper.GetExtState("UlanziD100H_OSC", "BridgeScriptPath")
-  if saved_path and saved_path ~= "" and file_exists(saved_path) then
-    state.bridge_script_path = normalize_path(saved_path)
+  local saved_norm = saved_path and normalize_path(saved_path) or ""
+  local saved_is_valid = (saved_norm ~= "" and file_exists(saved_norm))
+  local saved_in_reaper = (saved_is_valid and saved_norm:lower():sub(1, #res_lower) == res_lower)
+
+  -- Wenn bereits ein gültiger Pfad innerhalb des REAPER-Ordners gespeichert ist (und kein erzwungener Reset), beibehalten
+  if not force_redetect and saved_in_reaper then
+    state.bridge_script_path = saved_norm
     return state.bridge_script_path
   end
 
-  local res_path = reaper.GetResourcePath()
-  local candidates = {
-    res_path .. "/Data/bridge/bridge.py",
-    res_path .. "/Scripts/bridge/bridge.py",
-    res_path .. "/Scripts/UlanziD100H/bridge/bridge.py"
-  }
-  local script_source = debug.getinfo(1, "S").source
-  if script_source and script_source:sub(1, 1) == "@" then
-    local this_dir = get_directory(script_source:sub(2))
-    table.insert(candidates, 1, this_dir .. "/../../bridge/bridge.py")
-    table.insert(candidates, 2, this_dir .. "/../bridge/bridge.py")
-    table.insert(candidates, 3, this_dir .. "/bridge/bridge.py")
+  -- ReaPack-/REAPER-lokale Bridge hat Vorrang vor veralteten Pfaden außerhalb des REAPER-Ordners
+  for _, c in ipairs(reapack_candidates) do
+    if file_exists(c) then
+      local normalized = normalize_path(c)
+      state.bridge_script_path = normalized
+      reaper.SetExtState("UlanziD100H_OSC", "BridgeScriptPath", normalized, true)
+      return normalized
+    end
   end
 
-  for _, c in ipairs(candidates) do
+  -- 2. Falls keine REAPER-lokale Installation existiert: gültigen gespeicherten Pfad nutzen
+  if not force_redetect and saved_is_valid then
+    state.bridge_script_path = saved_norm
+    return state.bridge_script_path
+  end
+
+  -- 3. Fallback: Relativ zum aktuellen Skript (z. B. lokaler Git-Checkout)
+  local relative_candidates = {}
+  if this_dir ~= "" then
+    table.insert(relative_candidates, this_dir .. "/bridge/bridge.py")
+    table.insert(relative_candidates, this_dir .. "/../bridge/bridge.py")
+    table.insert(relative_candidates, this_dir .. "/../../bridge/bridge.py")
+  end
+
+  for _, c in ipairs(relative_candidates) do
     if file_exists(c) then
       local normalized = normalize_path(c)
       state.bridge_script_path = normalized
@@ -2403,27 +2528,39 @@ local function loop()
 
         reaper.ImGui_TextColored(ctx, 0x00FFCCFF, T("sec_bridge_proc"))
 
-        -- Bridge Pfad Eingabe & Suchen Button
+        -- Bridge Pfad Eingabe, nativer Dateidialog & Auto-Detect Button
         local path_changed, path_new = reaper.ImGui_InputText(ctx, T("lbl_bridge_path"), state.bridge_script_path or "")
         if path_changed then
           state.bridge_script_path = path_new
           reaper.SetExtState("UlanziD100H_OSC", "BridgeScriptPath", path_new, true)
-          check_bridge_status()
+          check_bridge_status(true)
         end
         reaper.ImGui_SameLine(ctx)
         if reaper.ImGui_Button(ctx, T("btn_find_path"), 100, 24) then
-          local found = auto_detect_bridge_path()
+          local scripts_fallback = reaper.GetResourcePath() .. (IS_WINDOWS and "\\Scripts" or "/Scripts")
+          local chosen = browse_file_dialog(T("dlg_select_bridge"), state.bridge_script_path, "py", scripts_fallback)
+          if chosen then
+            state.bridge_script_path = chosen
+            reaper.SetExtState("UlanziD100H_OSC", "BridgeScriptPath", chosen, true)
+            state.status_msg = T("st_bridge_found", chosen)
+            state.status_color = 0x55FF55FF
+            check_bridge_status(true)
+          end
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, T("btn_auto_detect") .. "##bridge", 95, 24) then
+          local found = auto_detect_bridge_path(true)
           if found then
             state.status_msg = T("st_bridge_found", found)
             state.status_color = 0x55FF55FF
-            check_bridge_status()
+            check_bridge_status(true)
           else
             state.status_msg = T("st_bridge_auto_fail")
             state.status_color = 0xFF5555FF
           end
         end
 
-        -- Python Pfad Eingabe & Suchen Button (Windows: pythonw.exe, macOS: python3)
+        -- Python Pfad Eingabe, nativer Dateidialog & Auto-Detect Button (Windows: pythonw.exe, macOS: python3)
         local py_lbl = IS_WINDOWS and T("lbl_python_path_win") or T("lbl_python_path_mac")
         local py_changed, py_new = reaper.ImGui_InputText(ctx, py_lbl, state.python_path or "")
         if py_changed then
@@ -2432,8 +2569,20 @@ local function loop()
         end
         reaper.ImGui_SameLine(ctx)
         if reaper.ImGui_Button(ctx, T("btn_find_python"), 100, 24) then
+          local py_fallback = IS_WINDOWS and "C:\\" or "/usr/local/bin"
+          local py_dlg_title = IS_WINDOWS and T("dlg_select_python_win") or T("dlg_select_python_mac")
+          local chosen_py = browse_file_dialog(py_dlg_title, state.python_path, IS_WINDOWS and "exe" or "", py_fallback)
+          if chosen_py then
+            state.python_path = chosen_py
+            reaper.SetExtState("UlanziD100H_OSC", "PythonPath", chosen_py, true)
+            state.status_msg = T("st_python_found", chosen_py)
+            state.status_color = 0x55FF55FF
+          end
+        end
+        reaper.ImGui_SameLine(ctx)
+        if reaper.ImGui_Button(ctx, T("btn_auto_detect") .. "##python", 95, 24) then
           local b_dir = state.bridge_script_path and get_directory(state.bridge_script_path) or ""
-          local found_py = find_pythonw_executable(b_dir)
+          local found_py = find_pythonw_executable(b_dir, true)
           if found_py then
             state.python_path = found_py
             reaper.SetExtState("UlanziD100H_OSC", "PythonPath", found_py, true)

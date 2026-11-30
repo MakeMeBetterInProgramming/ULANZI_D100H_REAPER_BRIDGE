@@ -1,8 +1,8 @@
 # ==============================================================================
 # Dateipfad: tests/verify_project.py
-# Zweck:     Projektweite Verifikationssuite für XML, JSON, Python, Lua & v1.6.0-Invarianten
-# Version:   1.6.0
-# Stand:     2026-11-30 17:22:00
+# Zweck:     Projektweite Verifikationssuite für XML, JSON, Python, Lua & v1.6.1-Invarianten
+# Version:   1.6.1
+# Stand:     2026-11-30 18:17:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
@@ -34,7 +34,7 @@ try:
             versions = list(pkg.findall("version"))
             print(f"     -> Paket: '{pkg_name}' (Typ: {pkg_type}), Versionen: {len(versions)}")
             for ver in versions:
-                assert ver.attrib.get("name") == "1.6.0", f"Erwartet Version 1.6.0, gefunden {ver.attrib.get('name')}"
+                assert ver.attrib.get("name") == "1.6.1", f"Erwartet Version 1.6.1, gefunden {ver.attrib.get('name')}"
                 sources = list(ver.findall("source"))
                 print(f"        -> Version {ver.attrib.get('name')}: {len(sources)} Source-Dateien")
                 for src in sources:
@@ -97,9 +97,12 @@ for lua_file in lua_files:
         with open(lua_file, "r", encoding="utf-8") as f:
             lua_code = f.read()
 
-        headers = ["@description", "@author", "@version 1.6.0", "@changelog", "@provides", "@about"]
+        headers = ["@description", "@author", "@version", "@changelog", "@provides", "@about"]
         for h in headers:
             assert h in lua_code, f"Header '{h}' fehlt in {lua_file}!"
+        if lua_file.endswith("FK_UlanziD100H_OSC_Manager.lua"):
+            assert "@version 1.6.1" in lua_code, "Hauptskript muss @version 1.6.1 tragen!"
+            assert "browse_file_dialog" in lua_code and "GetUserFileNameForRead" in lua_code, "Dateidialog-Funktion fehlt!"
 
         open_parens = lua_code.count("(")
         close_parens = lua_code.count(")")

@@ -2,13 +2,13 @@
 # ==============================================================================
 # Dateipfad: reapack/build_local_index.py
 # Zweck:     GitHub-ReaPack-Index-Generator für ./index.xml (Raw-GitHub-URLs)
-# Version:   1.6.0
-# Stand:     2026-11-30 17:22:00
+# Version:   1.6.1
+# Stand:     2026-11-30 18:17:00
 # Autor:     Frank Kuempel (FK)
 # Lizenz:    MIT
 # ==============================================================================
 """
-ReaPack GitHub Index Generator (v1.6.0)
+ReaPack GitHub Index Generator (v1.6.1)
 =======================================
 Erstellt die ReaPack-Repository-Datei `./index.xml` direkt im Root-Verzeichnis
 des Repositories mit allen `<source>`-URLs auf:
@@ -194,8 +194,8 @@ def build_index_xml(project_root: Path, repo_name: str = REPO_NAME) -> str:
     comment_header = f"""<!-- ==============================================================================
      Dateipfad: index.xml
      Zweck:     Offizieller GitHub-ReaPack-Repository-Index für Ulanzi D100H OSC Bridge
-     Version:   1.6.0
-     Stand:     2026-11-30 17:22:00
+     Version:   1.6.1
+     Stand:     2026-11-30 18:17:00
      Autor:     Frank Kuempel (FK)
      Generiert: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
      ============================================================================== -->\n"""
@@ -208,7 +208,7 @@ def main():
     project_root = script_dir.parent if script_dir.name == "reapack" else script_dir
 
     print("=" * 72)
-    print(" ReaPack GitHub Index Generator (v1.6.0)")
+    print(" ReaPack GitHub Index Generator (v1.6.1)")
     print(f" Projekt-Root: {project_root}")
     print(f" Raw-Basis-URL: {GITHUB_RAW_BASE}")
     print("=" * 72)
